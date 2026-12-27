@@ -23,7 +23,8 @@ Unless changed:
 - [x] Local regtest stack: Zakura node + Redis + Valargroup s-nomp, placeholder payout address, confirm getblocktemplate, stratum connect, one accepted share.
   - Done on Dec 26, 2026 for getblocktemplate, stratum connect, and one accepted share. The accepted share needed the local-only regtest share check. A submitted share now produces blocks on the regtest node: `getblockcount` went from 0 to 1, then to 2. Evidence: `local/README.md`, section "Block test run".
 - [ ] Package as an Umbrel app, using the Hydrapool Umbrel store (`hydrapool-umbrel-store`) as the packaging reference: `umbrel-app-store.yml`, `umbrel-app.yml`, `docker-compose.yml` with `app_proxy`, `exports.sh`, and hooks.
-  - Started on Dec 26, 2026: draft package in `karpuz-zcash/`, with a setup portal where the operator enters the payout address. No address is baked into the package. Zakura and Redis are pinned by digest. Local checks are in `scripts/verify-package.sh`. Not installed on an Umbrel.
+  - Started on Dec 26, 2026: draft package in `karpuz-zecshade/`, with a setup portal where the operator enters the payout address. No address is baked into the package. Zakura and Redis are pinned by digest. Local checks are in `scripts/verify-package.sh`. Not installed on an Umbrel.
+  - Dec 26, 2026, UI branch: the app folder and id are `karpuz-zecshade`, displayed as Zecshade. The setup page is replaced by a dashboard with Overview, Miners, Connect, and Setup tabs. The portal joins the `mining` network so it can read Zakura RPC and Redis stats.
   - Still open: publish the s-nomp image, build it for arm64 as well as amd64, and pin it by digest for Umbrel Home.
   - Still open: s-nomp worker crash loop while the mainnet node is not synced (`Cannot read property 'startingheight' of undefined`).
 - [ ] Track Zakura releases. v1.11.0 mainnet support ends around Jan 4, 2027 (block 3,752,904). Move to the release that extends support before then.
