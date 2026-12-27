@@ -138,7 +138,7 @@ A malformed share was still rejected: `result=false error=[20, "Error: Incorrect
 ## Not done yet
 
 - A testnet run with a real Equihash (200, 9) miner and the stock share check.
-- arm64 build of the s-nomp image.
+- Publishing the s-nomp image. A local arm64 build succeeded on Dec 26, 2026; see `karpuz-zcash/README.md`.
 - Umbrel packaging.
 
 ## Restart fix
@@ -158,3 +158,18 @@ Before the fix, `docker restart` left the s-nomp container in `Restarting (1)` w
 After the fix, with a fresh container, the first start logged `REGTEST_SHARE_CHECK enabled: regtest solution shape accepted, Equihash check skipped for it`. Two restarts each logged `REGTEST_SHARE_CHECK enabled: share checks already patched from an earlier start`, the container stayed up, and `jobManager.js` kept the same checksum. After the second restart the probe share was accepted (`result=true`), a malformed share was still rejected with `Incorrect size of solution (2)`, and the accepted share produced height 3, so `getblockcount` went from 2 to 3.
 
 The state logic was also run directly against a copy of the stock `jobManager.js` from the image: patch, repeat, restore when the flag is unset, stock stays stock, and both unrecognized and half-patched files exit 1. Restoring gives back a file identical to the stock one. With the flag off, the stock mainnet and testnet checks are unchanged.
+
+## Sync wait fix
+
+Fixed on Dec 26, 2026. The same `s-nomp-entrypoint.sh` is used by the Umbrel package.
+
+Cause: while the node answers `getblocktemplate` with the not-synced error (-10), s-nomp logs download progress in `generateProgress` in `stratum-pool/lib/pool.js`. It reads the block height, calls `getpeerinfo`, sorts the peers by `startingheight`, and reads `[0].startingheight`. A mainnet Zakura at height 0 that has not found peers returns an empty peer list, so `[0]` is undefined and the pool worker dies with `TypeError: Cannot read property 'startingheight' of undefined`. The master process logs `Fork 0 died, spawning replacement worker...` and starts a new worker 2 seconds later, which dies the same way.
+
+Fix: before starting s-nomp, the entrypoint replaces only that progress logging in `pool.js`. If the block height is unavailable, or the peer list is empty or has no usable peer height, the pool logs that it is waiting and keeps checking every 5 seconds. When peers report a height, it logs the same download percentage as before. The check that decides whether the node is synced is unchanged, and so are the share checks. If `pool.js` is in neither the stock nor the guarded state, the entrypoint stops with an error instead of guessing. On a container restart, an already guarded `pool.js` is left as it is.
+
+Checks:
+
+- Before the fix, a stand-in RPC that answers `getblocktemplate` with -10 and `getpeerinfo` with `[]` reproduced the crash and the respawn every 2 seconds.
+- After the fix, the same stand-in logged `Node is at height 0 and reports no peer height yet (0 peers); pool waits until the node is synced` every 5 seconds, with no worker death. A restart logged `Sync progress guard already applied from an earlier start`, and `pool.js` kept the same checksum. With two peers in the stand-in, the pool logged `Downloaded 0.00% of blockchain from 2 peers`. When the stand-in stopped returning -10, the pool left the wait and tried to create its first job.
+- Against a real mainnet Zakura 1.11.0 at height 0 with 0 peers, the fixed pool logged the waiting line every 5 seconds for the observation period, with no `died` and no `startingheight` error. Stratum stayed closed while waiting.
+- Regtest: after restarting the s-nomp container twice, the probe share was accepted (`result=true`) and produced a block, `getblockcount` went from 3 to 4, and a malformed share was still rejected with `Incorrect size of solution (2), expected 2694`. The stock share checks stayed in place with `REGTEST_SHARE_CHECK` off.

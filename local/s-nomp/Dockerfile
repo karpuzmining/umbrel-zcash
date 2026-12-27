@@ -33,7 +33,14 @@ RUN apt-get -qq update && \
         redis-server && \
     rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL https://nodejs.org/dist/v10.24.1/node-v10.24.1-linux-x64.tar.xz \
+# Node publishes official builds for both amd64 (x64) and arm64.
+ARG TARGETARCH
+RUN case "${TARGETARCH:-amd64}" in \
+        amd64) node_arch=x64 ;; \
+        arm64) node_arch=arm64 ;; \
+        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL "https://nodejs.org/dist/v10.24.1/node-v10.24.1-linux-${node_arch}.tar.xz" \
     | tar -xJ -C /usr/local --strip-components=1 && \
     node --version && python3 --version
 

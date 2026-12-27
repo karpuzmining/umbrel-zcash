@@ -24,8 +24,9 @@ Unless changed:
   - Done on Dec 26, 2026 for getblocktemplate, stratum connect, and one accepted share. The accepted share needed the local-only regtest share check. A submitted share now produces blocks on the regtest node: `getblockcount` went from 0 to 1, then to 2. Evidence: `local/README.md`, section "Block test run".
 - [ ] Package as an Umbrel app, using the Hydrapool Umbrel store (`hydrapool-umbrel-store`) as the packaging reference: `umbrel-app-store.yml`, `umbrel-app.yml`, `docker-compose.yml` with `app_proxy`, `exports.sh`, and hooks.
   - Started on Dec 26, 2026: draft package in `karpuz-zcash/`, with a setup portal where the operator enters the payout address. No address is baked into the package. Zakura and Redis are pinned by digest. Local checks are in `scripts/verify-package.sh`. Not installed on an Umbrel.
-  - Still open: publish the s-nomp image, build it for arm64 as well as amd64, and pin it by digest for Umbrel Home.
-  - Still open: s-nomp worker crash loop while the mainnet node is not synced (`Cannot read property 'startingheight' of undefined`).
+  - Still open: publish the s-nomp image for amd64 and arm64, and pin it by digest for Umbrel Home. On Dec 26, 2026 the s-nomp Dockerfile was changed to pick the Node 10.24.1 build for the target architecture, and a local arm64 build succeeded under emulation. Nothing was published.
+  - Fixed on Dec 26, 2026: s-nomp worker crash loop while the mainnet node is not synced (`Cannot read property 'startingheight' of undefined`). See `local/README.md`, section "Sync wait fix".
+  - Still open: on the development box, a mainnet Zakura container logs DNS timeouts for its seed peers and stays at height 0 with no peers.
 - [ ] Track Zakura releases. v1.11.0 mainnet support ends around Jan 4, 2027 (block 3,752,904). Move to the release that extends support before then.
 - [ ] Transparent payouts first. Shielded and Unified Address payouts later.
 - [ ] Testnet run with a real Equihash miner, after the regtest path works.

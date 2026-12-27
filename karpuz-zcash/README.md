@@ -45,9 +45,11 @@ RPC port 8232 is not published. It is reachable only on the app's internal netwo
 | portal | `python:3.12-alpine` pinned by digest, multi-arch |
 | zakura | `zakuracore/zakura:1.11.0` pinned by index digest, amd64 and arm64 |
 | redis | `redis:7-alpine` pinned by digest, multi-arch |
-| s-nomp | `umbrel-zcash-s-nomp:749658d`, built locally from `local/s-nomp`, not published, amd64 only |
+| s-nomp | `umbrel-zcash-s-nomp:749658d`, built locally from `local/s-nomp`, not published |
 
 Because the s-nomp image is not published, this package cannot be installed from a store yet.
+
+arm64 check on Dec 26, 2026: the Dockerfile downloaded `node-v10.24.1-linux-x64`, so it could not produce an arm64 image. It now selects the Node 10.24.1 tarball for `TARGETARCH`. A local `docker buildx build --platform linux/arm64` on the development box, using qemu user emulation, finished successfully. The image reports `arm64`, runs Node v10.24.1, and its `bignum`, `equihashverify`, and `secp256k1` native modules are AArch64 and load. Started on arm64 against a stand-in unsynced node with no peers, s-nomp applied the sync progress guard and waited without crashing. An amd64 rebuild with the same Dockerfile also succeeded. Neither image was published. An arm64 run with a real node and a multi-arch manifest are still to do.
 
 ## Local checks
 
@@ -61,5 +63,6 @@ On Dec 26, 2026, on the development box, the packaged portal, Zakura, Redis, and
 - Saving a synthetic `t3` address restarted both.
 - Restarting the Zakura and s-nomp containers started both again with the saved address, and s-nomp kept the stock share checks.
 - s-nomp's pool worker crashed and respawned about every 2 seconds while Zakura was at height 0 and not synced: `Daemon is still syncing with network` followed by `Cannot read property 'startingheight' of undefined`. Zakura could not resolve its DNS seed peers from that container on this box.
+- Fixed later on Dec 26, 2026: the s-nomp entrypoint now guards that progress logging. Against a real mainnet Zakura at height 0 with no peers, the pool waited and logged `Node is at height 0 and reports no peer height yet (0 peers); pool waits until the node is synced` instead of crashing. See `local/README.md`, section "Sync wait fix". The Zakura DNS seed timeouts on this box are still there.
 
 This was not an Umbrel install.

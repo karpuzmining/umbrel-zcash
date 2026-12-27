@@ -113,4 +113,107 @@ if (enabled && lengthState === "stock") {
 }
 NODE
 
+# Sync progress guard.
+#
+# While the node reports that it is still syncing, s-nomp logs download
+# progress with getblockchaininfo and getpeerinfo. It sorts the peer list by
+# startingheight and reads [0].startingheight. When the node has no peers, for
+# example at height 0 before it finds any, the list is empty, [0] is undefined,
+# and the pool worker dies with:
+#   TypeError: Cannot read property 'startingheight' of undefined
+# The master respawns the worker 2 seconds later, and it dies again.
+#
+# This replaces only that progress logging. With no peers, or no usable peer
+# height, it logs that the pool is waiting and returns. The check that decides
+# whether the node is synced is not changed, so the pool still starts only
+# after the node stops reporting that it is syncing. Share checks are not
+# touched.
+#
+# Like the regtest patch, this runs again on a container restart, so it looks
+# at the current state of pool.js and only changes what needs changing.
+node <<'NODE'
+const fs = require("fs");
+const path = "/app/node_modules/stratum-pool/lib/pool.js";
+let src = fs.readFileSync(path, "utf8");
+
+const stock = `        var generateProgress = function () {
+            var cmd = options.coin.hasGetInfo ? 'getinfo' : 'getblockchaininfo';
+            _this.daemon.cmd(cmd, [], function (results) {
+                var blockCount = results.sort(function (a, b) {
+                    return b.response.blocks - a.response.blocks;
+                })[0].response.blocks;
+
+                //get list of peers and their highest block height to compare to ours
+                _this.daemon.cmd('getpeerinfo', [], function (results) {
+
+                    var peers = results[0].response;
+                    var totalBlocks = peers.sort(function (a, b) {
+                        return b.startingheight - a.startingheight;
+                    })[0].startingheight;
+
+                    var percent = (blockCount / totalBlocks * 100).toFixed(2);
+                    emitWarningLog('Downloaded ' + percent + '% of blockchain from ' + peers.length + ' peers');
+                });
+
+            });
+        };
+`;
+
+const guarded = `        var generateProgress = function () {
+            // karpuz sync progress guard: progress logging only, no sync or share decision
+            var cmd = options.coin.hasGetInfo ? 'getinfo' : 'getblockchaininfo';
+            _this.daemon.cmd(cmd, [], function (results) {
+                var heights = (results || []).map(function (r) {
+                    return r && r.response ? r.response.blocks : undefined;
+                }).filter(function (h) {
+                    return typeof h === 'number' && isFinite(h);
+                });
+                if (!heights.length) {
+                    emitWarningLog('Node block height is not available yet; pool waits until the node is synced');
+                    return;
+                }
+                var blockCount = Math.max.apply(null, heights);
+
+                //get list of peers and their highest block height to compare to ours
+                _this.daemon.cmd('getpeerinfo', [], function (results) {
+                    var peers = results && results[0] && Array.isArray(results[0].response) ? results[0].response : [];
+                    var peerHeights = peers.map(function (p) {
+                        return p ? p.startingheight : undefined;
+                    }).filter(function (h) {
+                        return typeof h === 'number' && isFinite(h) && h > 0;
+                    });
+                    if (!peerHeights.length) {
+                        emitWarningLog('Node is at height ' + blockCount + ' and reports no peer height yet (' + peers.length + ' peers); pool waits until the node is synced');
+                        return;
+                    }
+                    var totalBlocks = Math.max.apply(null, peerHeights);
+
+                    var percent = (blockCount / totalBlocks * 100).toFixed(2);
+                    emitWarningLog('Downloaded ' + percent + '% of blockchain from ' + peers.length + ' peers');
+                });
+
+            });
+        };
+`;
+
+function count(text, needle) {
+    return text.split(needle).length - 1;
+}
+
+const stockCount = count(src, stock);
+const guardedCount = count(src, guarded);
+const markerCount = count(src, "karpuz sync progress guard");
+
+if (stockCount === 1 && guardedCount === 0 && markerCount === 0) {
+    fs.writeFileSync(path, src.replace(stock, guarded));
+    console.log("Sync progress guard applied: pool waits without crashing when the node has no peers");
+} else if (stockCount === 0 && guardedCount === 1 && markerCount === 1) {
+    console.log("Sync progress guard already applied from an earlier start");
+} else {
+    console.error("Sync progress guard: expected progress logging not found in " + path +
+        " (stock: " + stockCount + ", guarded: " + guardedCount + ")");
+    process.exit(1);
+}
+NODE
+
 exec node init.js
