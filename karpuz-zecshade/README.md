@@ -11,7 +11,7 @@ First draft of the Umbrel app for a Zakura Zcash node and solo pool. Modeled on 
 | `hooks/pre-start` | Copies `portal/` and `scripts/` from the updated store checkout into the app data directory before start, because Umbrel updates do not copy those directories. Leaves `data/` alone. |
 | `portal/server.py` | Dashboard server and status API. The operator enters the payout address here. Node status comes from the Zakura RPC, and pool and worker stats from Redis. |
 | `portal/static/` | Dashboard pages: `index.html`, `app.css`, `app.js`, `mark.svg`, and the bundled Outfit and IBM Plex Mono fonts (SIL OFL 1.1, see `OFL.txt`). |
-| `icon.svg`, `icon.png`, `gallery/` | Store icon and dashboard screenshots. The screenshots use example data only. |
+| `icon.svg`, `icon.png`, `gallery/` | Store icon and dashboard screenshots. The screenshots use example data and a synthetic payout address, not a real wallet. |
 | `scripts/run-zakura.sh` | Starts Zakura only after a payout address is saved, and restarts it when the address changes. |
 | `scripts/run-s-nomp.sh` | Same for s-nomp. |
 | `scripts/s-nomp-entrypoint.sh` | Copy of `local/s-nomp-entrypoint.sh`. `scripts/verify-package.sh` checks that the two match. |
@@ -31,7 +31,7 @@ The upstream s-nomp entrypoint has fallback pool addresses. They are not used, b
 
 | Host port | Service |
 |-----------|---------|
-| app port 3827 | Setup page, through `app_proxy` |
+| app port 3827 | Dashboard, through `app_proxy` |
 | 45333 | Stratum, difficulty 64 |
 | 45334 | Stratum, difficulty 0.000125 |
 | 8233 | Zcash peer port |
@@ -68,3 +68,39 @@ On Dec 26, 2026, on the development box, the packaged portal, Zakura, Redis, and
 - Fixed later on Dec 26, 2026: the s-nomp entrypoint now guards that progress logging. Against a real mainnet Zakura at height 0 with no peers, the pool waited and logged `Node is at height 0 and reports no peer height yet (0 peers); pool waits until the node is synced` instead of crashing. See `local/README.md`, section "Sync wait fix". The Zakura DNS seed timeouts on this box are still there.
 
 This was not an Umbrel install.
+
+## Image name and digest plan
+
+Nothing in this plan has been published. Do not push an image until that is approved.
+
+The compose file currently uses the local tag `umbrel-zcash-s-nomp:749658d`. Umbrel cannot pull that name, and Umbrel Home needs every image pinned by digest.
+
+Planned published name, after approval:
+
+`ghcr.io/karpuzmining/zecshade-s-nomp:749658d`
+
+Build both architectures from `local/s-nomp/Dockerfile`, with the s-nomp source pinned at `749658d21f30a96358f202eba4e01dd752a11f02`, then publish one multi-arch index that contains `linux/amd64` and `linux/arm64`. Pin the package to that index digest:
+
+```yaml
+image: ghcr.io/karpuzmining/zecshade-s-nomp:749658d@sha256:<index-digest>
+```
+
+The index digest is only known after the image is pushed. A local image ID is not that digest, so do not write a local ID into `docker-compose.yml`.
+
+Local images on the development box on Dec 26, 2026, not published:
+
+| Local tag | Architecture | Local image ID |
+|-----------|--------------|----------------|
+| `umbrel-zcash-s-nomp:749658d` | amd64 | `sha256:2f4755d5b1e983d2030a29293c2f07382d3bda94dedfa4c3f2b73be534b576af` |
+| `umbrel-zcash-s-nomp:749658d-amd64-test` | amd64 | `sha256:90ed144408e798ad2b5d1ff40a17e8bb3fa4315a4081fa673a8d2846f257c73d` |
+| `umbrel-zcash-s-nomp:749658d-arm64-test` | arm64 | `sha256:0bd3adee90e9188857e9d2c43e28ff77e3848141d12ee3d0df64901e81534966` |
+
+Already pinned and public:
+
+| Service | Image |
+|---------|-------|
+| portal | `python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc` |
+| zakura | `zakuracore/zakura:1.11.0@sha256:9ef71f74ff7dc8d934fda47f48d3389eb4743b55851985facd0cc51da0de0a5e` |
+| redis | `redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe` |
+
+Zakura check on Dec 26, 2026: the latest GitHub release is still v1.11.0, published Dec 23, 2026. Its notes say mainnet support lasts until block 3,752,904, around January 4, 2027. Docker Hub `zakuracore/zakura:latest` is the same index digest as `1.11.0`. No newer release was found, so the pin was not changed.

@@ -29,6 +29,7 @@ Unless changed:
   - Fixed on Dec 26, 2026: s-nomp worker crash loop while the mainnet node is not synced (`Cannot read property 'startingheight' of undefined`). See `local/README.md`, section "Sync wait fix".
   - Still open: on the development box, a mainnet Zakura container logs DNS timeouts for its seed peers and stays at height 0 with no peers.
 - [ ] Track Zakura releases. v1.11.0 mainnet support ends around Jan 4, 2027 (block 3,752,904). Move to the release that extends support before then.
+  - Checked on Dec 26, 2026: the latest Zakura release is still v1.11.0. No newer release extends mainnet support, so the package pin stays at 1.11.0.
 - [ ] Transparent payouts first. Shielded and Unified Address payouts later.
 - [ ] Testnet run with a real Equihash miner, after the regtest path works.
 
