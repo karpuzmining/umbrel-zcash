@@ -187,23 +187,23 @@
       return n;
     }
     var defs = document.createElementNS(ns, "defs");
-    defs.innerHTML = '<linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b54a" stop-opacity="0.35"/><stop offset="1" stop-color="#e8b54a" stop-opacity="0"/></linearGradient>';
+    defs.innerHTML = '<linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b6e0" stop-opacity="0.32"/><stop offset="1" stop-color="#a9b6e0" stop-opacity="0"/></linearGradient>';
     svg.appendChild(defs);
     for (var i = 0; i <= 3; i++) {
       var v = top * i / 3;
       var yy = y(v);
-      add("line", { x1: padL, x2: w - padR, y1: yy, y2: yy, stroke: "#26281f", "stroke-width": 1 });
+      add("line", { x1: padL, x2: w - padR, y1: yy, y2: yy, stroke: "#1c2942", "stroke-width": 1 });
       var lab = fmtHash(v);
-      add("text", { x: padL - 8, y: yy + 4, fill: "#75725f", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" },
+      add("text", { x: padL - 8, y: yy + 4, fill: "#6b7796", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" },
         max > 0 ? (lab.value + " " + lab.unit) : "0");
     }
     var d = pts.map(function (p, i) { return (i ? "L" : "M") + x(p.time).toFixed(1) + " " + y(p.hashrate).toFixed(1); }).join(" ");
     add("path", { d: d + " L" + x(t1).toFixed(1) + " " + y(0).toFixed(1) + " L" + x(t0).toFixed(1) + " " + y(0).toFixed(1) + " Z", fill: "url(#fill)" });
-    add("path", { d: d, fill: "none", stroke: "#e8b54a", "stroke-width": 2, "stroke-linejoin": "round" });
+    add("path", { d: d, fill: "none", stroke: "#c9cbe8", "stroke-width": 2, "stroke-linejoin": "round" });
     var last = pts[pts.length - 1];
-    add("circle", { cx: x(last.time), cy: y(last.hashrate), r: 3.5, fill: "#f6d27a" });
-    add("text", { x: padL, y: h - 6, fill: "#75725f", "font-size": 11, "font-family": "Plex Mono, monospace" }, fmtTime(t0));
-    add("text", { x: w - padR, y: h - 6, fill: "#75725f", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" }, fmtTime(t1));
+    add("circle", { cx: x(last.time), cy: y(last.hashrate), r: 3.5, fill: "#eeecfa" });
+    add("text", { x: padL, y: h - 6, fill: "#6b7796", "font-size": 11, "font-family": "Plex Mono, monospace" }, fmtTime(t0));
+    add("text", { x: w - padR, y: h - 6, fill: "#6b7796", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" }, fmtTime(t1));
     box.appendChild(svg);
     var mins = Math.round(span / 60);
     $("chart-meta").textContent = "Last " + (mins >= 1 ? mins + " min" : span + " s");
@@ -278,7 +278,7 @@
     actions.textContent = "";
     if (!s.configured) {
       hero.textContent = "Set your payout address to start";
-      text.textContent = "Zecshade runs a Zakura Zcash node and a solo pool. Both wait until you save a transparent t1 or t3 address. Blocks found by your miners pay that address directly.";
+      text.textContent = "Zokor runs a Zakura Zcash node and a solo pool. Both wait until you save a transparent t1 or t3 address. Blocks found by your miners pay that address directly.";
       var b = el("button", "btn primary", "Open setup");
       b.type = "button"; b.setAttribute("data-tab", "setup");
       actions.appendChild(b);
