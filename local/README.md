@@ -137,7 +137,24 @@ A malformed share was still rejected: `result=false error=[20, "Error: Incorrect
 
 ## Not done yet
 
-- Restarting the s-nomp container reapplies `s-nomp-entrypoint.sh` to an already patched `jobManager.js`, and it exits with `REGTEST_SHARE_CHECK: expected share checks not found`. Recreating the container works.
 - A testnet run with a real Equihash (200, 9) miner and the stock share check.
 - arm64 build of the s-nomp image.
 - Umbrel packaging.
+
+## Restart fix
+
+Fixed on Dec 26, 2026. The container filesystem survives `docker restart`, so the entrypoint ran again on a `jobManager.js` that was already patched, did not find the stock checks, and exited with `REGTEST_SHARE_CHECK: expected share checks not found`.
+
+The entrypoint now checks the current state of both share checks in `jobManager.js`:
+
+- `REGTEST_SHARE_CHECK=1` and stock checks: patch them.
+- `REGTEST_SHARE_CHECK=1` and already patched: leave them and continue.
+- Flag off or unset, and patched by an earlier start: restore the stock checks.
+- Flag off or unset, and stock checks: leave them.
+- Anything else, such as a half-patched or unrecognized file: stop with the same error instead of guessing.
+
+Before the fix, `docker restart` left the s-nomp container in `Restarting (1)` with that error.
+
+After the fix, with a fresh container, the first start logged `REGTEST_SHARE_CHECK enabled: regtest solution shape accepted, Equihash check skipped for it`. Two restarts each logged `REGTEST_SHARE_CHECK enabled: share checks already patched from an earlier start`, the container stayed up, and `jobManager.js` kept the same checksum. After the second restart the probe share was accepted (`result=true`), a malformed share was still rejected with `Incorrect size of solution (2)`, and the accepted share produced height 3, so `getblockcount` went from 2 to 3.
+
+The state logic was also run directly against a copy of the stock `jobManager.js` from the image: patch, repeat, restore when the flag is unset, stock stays stock, and both unrecognized and half-patched files exit 1. Restoring gives back a file identical to the stock one. With the flag off, the stock mainnet and testnet checks are unchanged.

@@ -23,8 +23,9 @@ Unless changed:
 - [x] Local regtest stack: Zakura node + Redis + Valargroup s-nomp, placeholder payout address, confirm getblocktemplate, stratum connect, one accepted share.
   - Done on Dec 26, 2026 for getblocktemplate, stratum connect, and one accepted share. The accepted share needed the local-only regtest share check. A submitted share now produces blocks on the regtest node: `getblockcount` went from 0 to 1, then to 2. Evidence: `local/README.md`, section "Block test run".
 - [ ] Package as an Umbrel app, using the Hydrapool Umbrel store (`hydrapool-umbrel-store`) as the packaging reference: `umbrel-app-store.yml`, `umbrel-app.yml`, `docker-compose.yml` with `app_proxy`, `exports.sh`, and hooks.
-  - Pin images by digest and publish multi-arch images (amd64 and arm64) for Umbrel Home.
-  - The operator enters the payout address in the app. No address is baked into the package.
+  - Started on Dec 26, 2026: draft package in `karpuz-zcash/`, with a setup portal where the operator enters the payout address. No address is baked into the package. Zakura and Redis are pinned by digest. Local checks are in `scripts/verify-package.sh`. Not installed on an Umbrel.
+  - Still open: publish the s-nomp image, build it for arm64 as well as amd64, and pin it by digest for Umbrel Home.
+  - Still open: s-nomp worker crash loop while the mainnet node is not synced (`Cannot read property 'startingheight' of undefined`).
 - [ ] Track Zakura releases. v1.11.0 mainnet support ends around Jan 4, 2027 (block 3,752,904). Move to the release that extends support before then.
 - [ ] Transparent payouts first. Shielded and Unified Address payouts later.
 - [ ] Testnet run with a real Equihash miner, after the regtest path works.

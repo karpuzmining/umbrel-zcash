@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# Check the Umbrel package files locally. This does not install on an Umbrel.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}"
+APP=karpuz-zcash
+
+echo "== app store manifest =="
+python3 - << 'PY'
+import pathlib, re, sys, yaml
+text = pathlib.Path("umbrel-app-store.yml").read_text()
+match = re.search(r'(?m)^id:\s*"([^"]+)"\s*$', text)
+if not match:
+    sys.exit("umbrel-app-store.yml is missing an id")
+store_id = match.group(1)
+apps = list(pathlib.Path(".").glob("*/umbrel-app.yml"))
+if not apps:
+    sys.exit("no app manifests found")
+for manifest in apps:
+    folder = manifest.parent.name
+    if not folder.startswith(store_id + "-"):
+        sys.exit(f"{folder} does not start with {store_id}-")
+    app = yaml.safe_load(manifest.read_text())
+    if app.get("id") != folder:
+        sys.exit(f"{manifest}: id {app.get('id')!r} does not match folder {folder}")
+    for key in ("manifestVersion", "name", "version", "port", "description"):
+        if key not in app:
+            sys.exit(f"{manifest}: missing {key}")
+print(f"store id {store_id} prefixes {len(apps)} app(s); manifests parse")
+PY
+
+echo "== compose file =="
+python3 - << 'PY'
+import sys, yaml
+c = yaml.safe_load(open("karpuz-zcash/docker-compose.yml"))
+s = c["services"]
+for name in ("app_proxy", "portal", "zakura", "redis", "s-nomp"):
+    if name not in s:
+        sys.exit(f"missing service {name}")
+if s["app_proxy"]["environment"]["APP_HOST"] != "karpuz-zcash_portal_1":
+    sys.exit("app_proxy does not point at the portal")
+if str(s["s-nomp"]["environment"].get("REGTEST_SHARE_CHECK")) != "0":
+    sys.exit("s-nomp must run with REGTEST_SHARE_CHECK=0")
+if s["s-nomp"]["environment"].get("NETWORK") != "Mainnet":
+    sys.exit("s-nomp must run on Mainnet")
+for name, svc in s.items():
+    env = svc.get("environment") or {}
+    for key in env if isinstance(env, dict) else []:
+        if "MINER_ADDRESS" in key or key == "POOL_ADDRESS":
+            sys.exit(f"{name} sets {key}; the payout address must come from the operator")
+published = [p for svc in s.values() for p in (svc.get("ports") or [])]
+if any("8232" in str(p) for p in published):
+    sys.exit("RPC port must not be published")
+print("services, app_proxy target, mainnet share checks, no baked payout address, RPC not published")
+PY
+# umbreld removes app_proxy before docker compose up and runs the gateway itself,
+# so validate the file without that service.
+CFG="$(mktemp)"
+python3 - ${APP}/docker-compose.yml "${CFG}" << 'PY'
+import pathlib, sys
+src, dst = map(pathlib.Path, sys.argv[1:])
+out, skip = [], False
+for line in src.read_text().splitlines(True):
+    if line.startswith("  app_proxy:"):
+        skip = True
+        continue
+    if skip:
+        if line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":"):
+            skip = False
+        else:
+            continue
+    out.append(line)
+dst.write_text("".join(out))
+PY
+APP_DATA_DIR=/tmp/karpuz-zcash-config-check docker compose --file "${CFG}" config --quiet
+rm -f "${CFG}"
+echo "docker compose config: ok"
+
+echo "== scripts =="
+for f in ${APP}/exports.sh ${APP}/hooks/pre-start ${APP}/scripts/*.sh; do
+  sh -n "$f"
+done
+bash -n ${APP}/scripts/run-zakura.sh
+bash -n ${APP}/scripts/run-s-nomp.sh
+test -x ${APP}/hooks/pre-start
+cmp ${APP}/scripts/s-nomp-entrypoint.sh local/s-nomp-entrypoint.sh
+echo "shell syntax ok; packaged s-nomp entrypoint matches local/s-nomp-entrypoint.sh"
+
+echo "== no wallet, key, or emoji in the package =="
+python3 - << 'PY'
+import pathlib, re, sys
+bad = []
+addr = re.compile(r"\b(t1|t3|tm)[1-9A-HJ-NP-Za-km-z]{33}\b|\b(bc1|tb1)[02-9ac-hj-np-z]{20,}\b|\bzs1[02-9ac-hj-np-z]{70,}\b|\bu1[02-9ac-hj-np-z]{40,}\b")
+secret = re.compile(r"BEGIN [A-Z ]*PRIVATE KEY|mnemonic|seed phrase", re.I)
+emoji = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+for p in [pathlib.Path("umbrel-app-store.yml"), *pathlib.Path("karpuz-zcash").rglob("*")]:
+    if not p.is_file() or "__pycache__" in p.parts:
+        continue
+    text = p.read_text(errors="replace")
+    for name, rx in (("address", addr), ("secret", secret), ("emoji", emoji)):
+        if rx.search(text):
+            bad.append(f"{p}: {name}")
+if bad:
+    sys.exit("\n".join(bad))
+print("no addresses, keys, or emojis found")
+PY
+
+echo "== portal address tests =="
+python3 -m unittest discover -s ${APP}/portal/tests -v
+rm -rf ${APP}/portal/__pycache__ ${APP}/portal/tests/__pycache__
+
+echo "== pre-start syncs portal and scripts and keeps data =="
+STORE_ROOT="$(mktemp -d)"
+APP_STALE="$(mktemp -d)"
+DIRECT="$(mktemp -d)"
+mkdir -p \
+  "${STORE_ROOT}/app-stores/example/${APP}/portal" \
+  "${STORE_ROOT}/app-stores/example/${APP}/scripts" \
+  "${DIRECT}/portal" \
+  "${DIRECT}/scripts" \
+  "${APP_STALE}/portal" \
+  "${APP_STALE}/scripts" \
+  "${APP_STALE}/data/zakura"
+printf 'old-ui\n' > "${APP_STALE}/portal/index.html"
+printf 'old-script\n' > "${APP_STALE}/scripts/run-zakura.sh"
+printf 'saved-address\n' > "${APP_STALE}/data/payout-address"
+printf 'chain\n' > "${APP_STALE}/data/zakura/state"
+SRC="${STORE_ROOT}/app-stores/example/${APP}"
+printf 'from-store\n' > "${SRC}/portal/server.py"
+for s in run-zakura.sh run-s-nomp.sh s-nomp-entrypoint.sh; do printf 'from-store\n' > "${SRC}/scripts/${s}"; done
+printf 'from-env\n' > "${DIRECT}/portal/server.py"
+for s in run-zakura.sh run-s-nomp.sh s-nomp-entrypoint.sh; do printf 'from-env\n' > "${DIRECT}/scripts/${s}"; done
+UMBREL_ROOT="${STORE_ROOT}" APP_DATA_DIR="${APP_STALE}" sh "${ROOT}/${APP}/hooks/pre-start"
+grep -q from-store "${APP_STALE}/portal/server.py"
+test ! -f "${APP_STALE}/portal/index.html"
+grep -q from-store "${APP_STALE}/scripts/run-s-nomp.sh"
+grep -q saved-address "${APP_STALE}/data/payout-address"
+grep -q chain "${APP_STALE}/data/zakura/state"
+SCRIPT_APP_REPO_DIR="${DIRECT}" UMBREL_ROOT="${STORE_ROOT}" APP_DATA_DIR="${APP_STALE}" sh "${ROOT}/${APP}/hooks/pre-start"
+grep -q from-env "${APP_STALE}/portal/server.py"
+printf 'still-old\n' > "${APP_STALE}/portal/index.html"
+SCRIPT_APP_REPO_DIR="" UMBREL_ROOT="${STORE_ROOT}/missing" APP_DATA_DIR="${APP_STALE}" sh "${ROOT}/${APP}/hooks/pre-start"
+grep -q still-old "${APP_STALE}/portal/index.html"
+grep -q saved-address "${APP_STALE}/data/payout-address"
+rm -rf "${STORE_ROOT}" "${APP_STALE}" "${DIRECT}"
+echo "pre-start: ok"
+
+echo "All package checks passed. Nothing here installs or tests the app on an Umbrel."

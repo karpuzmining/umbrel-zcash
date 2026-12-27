@@ -52,23 +52,65 @@ NODE
 # (compact size 0x24 followed by 36 bytes) and skips Equihash verification,
 # which matches the node not checking proof of work on regtest. Difficulty is
 # still checked. Never enable this outside local regtest.
-if [ "${REGTEST_SHARE_CHECK:-0}" = "1" ]; then
-    node <<'NODE'
+#
+# The container filesystem survives a restart, so jobManager.js may already be
+# patched from the previous start. The check below looks at the current state
+# of both share checks and only changes what needs changing:
+#   - flag on, stock checks: patch them
+#   - flag on, already patched: leave them, so a restart works
+#   - flag off, patched from an earlier start: restore the stock checks
+#   - flag off, stock checks: leave them
+# Anything else stops the pool instead of guessing.
+node <<'NODE'
 const fs = require("fs");
 const path = "/app/node_modules/stratum-pool/lib/jobManager.js";
 let src = fs.readFileSync(path, "utf8");
 
-const lengthCheck = "if (soln.length !== expectedLength) {";
-const verifyCheck = "if (hashDigest(headerBuffer, new Buffer(soln.slice(solutionSlice), 'hex')) !== true) {";
-if (!src.includes(lengthCheck) || !src.includes(verifyCheck)) {
-    console.error("REGTEST_SHARE_CHECK: expected share checks not found in " + path);
+const stock = {
+    length: "if (soln.length !== expectedLength) {",
+    verify: "if (hashDigest(headerBuffer, new Buffer(soln.slice(solutionSlice), 'hex')) !== true) {",
+};
+const patched = {
+    length: "if (soln.length !== expectedLength && !/^24[0-9a-fA-F]{72}$/.test(soln)) {",
+    verify: "if (!/^24[0-9a-fA-F]{72}$/.test(soln) && hashDigest(headerBuffer, new Buffer(soln.slice(solutionSlice), 'hex')) !== true) {",
+};
+
+function count(text, needle) {
+    return text.split(needle).length - 1;
+}
+
+// "stock", "patched", or null when the file is not in exactly one known state.
+function stateOf(name) {
+    const stockCount = count(src, stock[name]);
+    const patchedCount = count(src, patched[name]);
+    if (stockCount === 1 && patchedCount === 0) return "stock";
+    if (stockCount === 0 && patchedCount === 1) return "patched";
+    return null;
+}
+
+const lengthState = stateOf("length");
+const verifyState = stateOf("verify");
+if (lengthState === null || verifyState === null || lengthState !== verifyState) {
+    console.error("REGTEST_SHARE_CHECK: expected share checks not found in " + path +
+        " (length check: " + (lengthState || "unrecognized") +
+        ", Equihash check: " + (verifyState || "unrecognized") + ")");
     process.exit(1);
 }
-src = src.replace(lengthCheck, "if (soln.length !== expectedLength && !/^24[0-9a-fA-F]{72}$/.test(soln)) {");
-src = src.replace(verifyCheck, "if (!/^24[0-9a-fA-F]{72}$/.test(soln) && hashDigest(headerBuffer, new Buffer(soln.slice(solutionSlice), 'hex')) !== true) {");
-fs.writeFileSync(path, src);
-console.log("REGTEST_SHARE_CHECK enabled: regtest solution shape accepted, Equihash check skipped for it");
+
+const enabled = process.env.REGTEST_SHARE_CHECK === "1";
+if (enabled && lengthState === "stock") {
+    src = src.replace(stock.length, patched.length).replace(stock.verify, patched.verify);
+    fs.writeFileSync(path, src);
+    console.log("REGTEST_SHARE_CHECK enabled: regtest solution shape accepted, Equihash check skipped for it");
+} else if (enabled) {
+    console.log("REGTEST_SHARE_CHECK enabled: share checks already patched from an earlier start");
+} else if (lengthState === "patched") {
+    src = src.replace(patched.length, stock.length).replace(patched.verify, stock.verify);
+    fs.writeFileSync(path, src);
+    console.log("REGTEST_SHARE_CHECK off: restored the stock share checks left by an earlier start");
+} else {
+    console.log("REGTEST_SHARE_CHECK off: stock share checks in use");
+}
 NODE
-fi
 
 exec node init.js

@@ -1,0 +1,39 @@
+manifestVersion: 1
+id: karpuz-zcash
+name: Zcash Node and Solo Pool
+tagline: A Zakura Zcash node and solo mining pool on your Umbrel
+category: Mining
+version: "0.1.0"
+port: 3827
+description: >-
+  Experimental software. Not yet tested on an Umbrel.
+
+
+  Runs a Zakura Zcash node together with a solo mining pool (s-nomp and
+  Redis). Blocks found by your miners pay your own transparent address
+  directly from the coinbase, so the pool does not hold a wallet or
+  anyone's coins.
+
+
+  Open the app and enter your transparent Zcash payout address (t1 or t3).
+  The node and the pool do not start until an address is saved. No payout
+  address is built into the app. Point miners at this Umbrel on stratum
+  port 45333, or port 45334 for lower-difficulty miners.
+
+
+  A full Zcash node needs a large amount of disk space and time for the
+  first sync. The s-nomp image is not published yet and is built for
+  64-bit Intel/AMD only, so this package cannot be installed from a store
+  yet.
+
+developer: Karpuz Mining
+website: https://github.com/karpuzmining/umbrel-zcash
+submitter: Karpuz Mining
+submission: https://github.com/karpuzmining/umbrel-zcash
+repo: https://github.com/zakura-core/zakura
+support: https://github.com/karpuzmining/umbrel-zcash
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+releaseNotes: >-
+  First packaging draft. Not released.
