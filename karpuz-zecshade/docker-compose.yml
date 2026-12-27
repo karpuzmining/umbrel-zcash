@@ -1,6 +1,6 @@
 version: "3.7"
 
-# Umbrel package draft for the Zcash node and solo pool.
+# Umbrel package draft for Zecshade, the Zcash node and solo pool.
 # Zakura node + Redis + Valargroup s-nomp, mainnet, solo only.
 #
 # The payout address is not set here. The operator enters it in the portal,
@@ -16,7 +16,7 @@ services:
   app_proxy:
     environment:
       # Container name is <app id>_<service>_1. The UI is the portal.
-      APP_HOST: karpuz-zcash_portal_1
+      APP_HOST: karpuz-zecshade_portal_1
       APP_PORT: "8080"
 
   portal:
@@ -30,11 +30,17 @@ services:
       ZCASH_STRATUM_PORT: "45333"
       ZCASH_CPU_STRATUM_PORT: "45334"
       DEVICE_DOMAIN_NAME: ${DEVICE_DOMAIN_NAME:-umbrel.local}
+      # Pool and worker stats are read from Redis, read-only.
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
     volumes:
       # hooks/pre-start refreshes portal/ and scripts/ from the store checkout,
       # because Umbrel updates do not copy those directories.
       - ${APP_DATA_DIR}/portal:/opt/portal:ro
       - ${APP_DATA_DIR}/data:/data
+    networks:
+      # Zakura RPC and Redis are only on the mining network.
+      - mining
     healthcheck:
       test:
         [

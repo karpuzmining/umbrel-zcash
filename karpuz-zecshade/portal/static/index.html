@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0c0a">
+<title>Zecshade</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<div class="shell">
+  <header class="top">
+    <a class="brand" href="#overview" data-tab="overview">
+      <img src="mark.svg" alt="" width="44" height="44">
+      <span class="brand-text">
+        <span class="brand-name">Zecshade</span>
+        <span class="brand-sub">Zcash node and solo pool</span>
+      </span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" class="tab" data-tab="overview" aria-pressed="true">Overview</button>
+      <button type="button" class="tab" data-tab="miners" aria-pressed="false">Miners</button>
+      <button type="button" class="tab" data-tab="connect" aria-pressed="false">Connect</button>
+      <button type="button" class="tab" data-tab="setup" aria-pressed="false">Setup</button>
+    </nav>
+    <div class="pills">
+      <span class="pill" id="pill-node"><span class="dot"></span><span>Node</span></span>
+      <span class="pill" id="pill-pool"><span class="dot"></span><span>Pool</span></span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Overview -->
+    <section class="view" id="view-overview">
+      <div class="hero" id="hero">
+        <div>
+          <p class="kicker" id="hero-kicker">Overview</p>
+          <h2 id="hero-title">Loading status</h2>
+          <p class="hero-text" id="hero-text"></p>
+        </div>
+        <div class="hero-actions" id="hero-actions"></div>
+      </div>
+
+      <div class="tiles">
+        <article class="tile">
+          <p class="tile-label">Node height</p>
+          <strong class="tile-value" id="t-height">&mdash;</strong>
+          <span class="tile-note" id="t-height-note">Waiting for the node</span>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Sync</p>
+          <strong class="tile-value" id="t-sync">&mdash;</strong>
+          <span class="tile-note" id="t-sync-note">Waiting for the node</span>
+          <span class="bar" id="t-sync-bar" hidden><span></span></span>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Pool hashrate</p>
+          <strong class="tile-value" id="t-hash">&mdash;</strong>
+          <span class="tile-note" id="t-hash-note">From the pool stats</span>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Workers online</p>
+          <strong class="tile-value" id="t-workers">&mdash;</strong>
+          <span class="tile-note" id="t-workers-note">Connected in the last stats window</span>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Blocks found</p>
+          <strong class="tile-value" id="t-blocks">&mdash;</strong>
+          <span class="tile-note" id="t-blocks-note">Recorded by the pool</span>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head">
+            <h3>Pool hashrate</h3>
+            <span class="card-meta" id="chart-meta"></span>
+          </div>
+          <div class="chart" id="chart"></div>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <h3>Zakura node</h3>
+            <span class="tag" id="node-tag"></span>
+          </div>
+          <dl class="kv" id="node-kv"></dl>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head">
+            <h3>Stratum</h3>
+            <button type="button" class="link" data-tab="connect">Connection details</button>
+          </div>
+          <div class="rows" id="ov-stratum"></div>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <h3>Blocks found</h3>
+            <span class="card-meta">Newest first</span>
+          </div>
+          <div id="ov-blocks"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Miners -->
+    <section class="view" id="view-miners" hidden>
+      <div class="section-head">
+        <div>
+          <p class="kicker">Miners</p>
+          <h2>Workers</h2>
+        </div>
+        <span class="card-meta" id="miners-meta"></span>
+      </div>
+      <div class="tiles tiles-3">
+        <article class="tile">
+          <p class="tile-label">Accepted shares</p>
+          <strong class="tile-value" id="m-valid">&mdash;</strong>
+          <span class="tile-note">Since the pool stats began</span>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Rejected shares</p>
+          <strong class="tile-value" id="m-invalid">&mdash;</strong>
+          <span class="tile-note">Since the pool stats began</span>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Pool hashrate</p>
+          <strong class="tile-value" id="m-hash">&mdash;</strong>
+          <span class="tile-note" id="m-hash-note">Latest stats window</span>
+        </article>
+      </div>
+      <article class="card">
+        <div id="workers"></div>
+      </article>
+    </section>
+
+    <!-- Connect -->
+    <section class="view" id="view-connect" hidden>
+      <div class="section-head">
+        <div>
+          <p class="kicker">Connect</p>
+          <h2>Point your miners here</h2>
+        </div>
+      </div>
+      <div class="grid-connect">
+        <article class="card">
+          <div class="card-head">
+            <h3>Stratum settings</h3>
+            <span class="tag">Solo</span>
+          </div>
+          <div class="rows" id="connect-rows"></div>
+          <p class="fine">Use the stratum port for ASIC miners. The low difficulty port is for small miners that cannot meet difficulty 64. The password is not checked.</p>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <h3>How to connect</h3>
+          </div>
+          <ol class="steps">
+            <li><span>Save your transparent payout address on the Setup tab. The node and the pool start after that.</span></li>
+            <li><span>Wait for the node to finish its first sync. The pool cannot hand out work before then.</span></li>
+            <li><span>On the miner, set the pool URL to the stratum URL above.</span></li>
+            <li><span>Set the username to your payout address, with an optional worker name after a dot.</span></li>
+            <li><span>Set the password to <code>x</code> and save. Shares show up on the Miners tab.</span></li>
+          </ol>
+          <div class="callout">
+            <strong>Solo mining</strong>
+            <p>A block found by your miners pays your payout address directly from the coinbase. Zecshade does not hold a wallet or anyone's coins.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section class="view" id="view-setup" hidden>
+      <div class="section-head">
+        <div>
+          <p class="kicker">Setup</p>
+          <h2>Payout address</h2>
+        </div>
+      </div>
+      <div class="grid-connect">
+        <article class="card">
+          <div class="card-head">
+            <h3>Transparent Zcash address</h3>
+            <span class="tag" id="setup-tag"></span>
+          </div>
+          <p class="fine lead">Block rewards go to this address. Use a mainnet transparent address that starts with <code>t1</code> or <code>t3</code>. Shielded and Unified Addresses are not supported yet.</p>
+          <form id="payout-form" novalidate>
+            <label for="address">Payout address</label>
+            <div class="field">
+              <input id="address" name="address" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="t1 or t3 address">
+              <button type="submit" class="btn primary" id="save-btn">Save</button>
+            </div>
+            <p class="msg" id="form-msg" role="status"></p>
+          </form>
+          <dl class="kv" id="setup-kv"></dl>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <h3>What happens next</h3>
+          </div>
+          <ol class="steps">
+            <li><span>The address is checked and saved on this Umbrel. No address is built into the app.</span></li>
+            <li><span>Zakura and the pool start with that address as the payout.</span></li>
+            <li><span>Saving a different address restarts the node and the pool.</span></li>
+          </ol>
+          <div class="callout">
+            <strong>First sync</strong>
+            <p>A full Zcash node needs a large amount of disk space, and the first sync can take a long time. Zakura 1.11.0 stops being supported on mainnet around Jan 4, 2027, so update the app when a newer release is packaged.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Zecshade by Karpuz Mining</span>
+    <span class="foot-sep"></span>
+    <span>Zakura node and s-nomp solo pool</span>
+    <span class="foot-sep"></span>
+    <span id="foot-updated">Experimental software</span>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

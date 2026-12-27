@@ -1,4 +1,4 @@
-# Umbrel package draft: karpuz-zcash
+# Zecshade Umbrel package draft: karpuz-zecshade
 
 First draft of the Umbrel app for a Zakura Zcash node and solo pool. Modeled on the packaging in the Hydrapool Umbrel store (`karpuz-hydrapool`). Nothing here has been installed on an Umbrel, and no image or release has been published.
 
@@ -9,7 +9,9 @@ First draft of the Umbrel app for a Zakura Zcash node and solo pool. Modeled on 
 | `docker-compose.yml` | `app_proxy`, setup portal, Zakura, Redis, and s-nomp. Mainnet, solo only. |
 | `exports.sh` | Exports the stratum and peer ports. |
 | `hooks/pre-start` | Copies `portal/` and `scripts/` from the updated store checkout into the app data directory before start, because Umbrel updates do not copy those directories. Leaves `data/` alone. |
-| `portal/server.py` | Setup page. The operator enters the payout address here. |
+| `portal/server.py` | Dashboard server and status API. The operator enters the payout address here. Node status comes from the Zakura RPC, and pool and worker stats from Redis. |
+| `portal/static/` | Dashboard pages: `index.html`, `app.css`, `app.js`, `mark.svg`, and the bundled Outfit and IBM Plex Mono fonts (SIL OFL 1.1, see `OFL.txt`). |
+| `icon.svg`, `icon.png`, `gallery/` | Store icon and dashboard screenshots. The screenshots use example data only. |
 | `scripts/run-zakura.sh` | Starts Zakura only after a payout address is saved, and restarts it when the address changes. |
 | `scripts/run-s-nomp.sh` | Same for s-nomp. |
 | `scripts/s-nomp-entrypoint.sh` | Copy of `local/s-nomp-entrypoint.sh`. `scripts/verify-package.sh` checks that the two match. |
@@ -34,7 +36,7 @@ The upstream s-nomp entrypoint has fallback pool addresses. They are not used, b
 | 45334 | Stratum, difficulty 0.000125 |
 | 8233 | Zcash peer port |
 
-RPC port 8232 is not published. It is reachable only on the app's internal network. Cookie auth is off because s-nomp connects without credentials.
+RPC port 8232 is not published. It is reachable only on the app's internal `mining` network, which the portal joins so it can read node status and Redis stats. Cookie auth is off because s-nomp connects without credentials.
 
 `REGTEST_SHARE_CHECK` is `"0"` in this package, so s-nomp uses the stock mainnet share checks. The regtest share check stays in the local stack only.
 

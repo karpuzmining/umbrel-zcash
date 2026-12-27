@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6d27a"/>
+      <stop offset="1" stop-color="#d99a2b"/>
+    </linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c1e18"/>
+      <stop offset="1" stop-color="#0b0c0a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#e8b54a" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#e8b54a" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="c"><circle cx="128" cy="128" r="84"/></clipPath>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="url(#b)" stroke="#3a3426" stroke-width="4"/>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="url(#halo)"/>
+  <circle cx="128" cy="128" r="84" fill="#13140f" stroke="url(#g)" stroke-width="9"/>
+  <g clip-path="url(#c)">
+    <path d="M128 44a84 84 0 0 1 0 168 58 84 0 0 0 0-168z" fill="#e8b54a" opacity="0.20"/>
+  </g>
+  <path d="M92 94h72v17L115 146h49v16H92v-17l49-35H92z" fill="url(#g)"/>
+</svg>
