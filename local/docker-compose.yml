@@ -1,0 +1,87 @@
+# Local regtest stack for the Umbrel Zcash node and pool project.
+#
+# Adapted from Zakura v1.11.0 docker/mining/docker-compose.yml
+# (Zakura node + Redis + Valargroup s-nomp), changed for local regtest:
+#   - published image zakuracore/zakura:1.11.0 instead of a source build
+#   - network Regtest, ephemeral chain state, no peer port published
+#   - RPC reachable on 127.0.0.1 only, for local checks
+#   - s-nomp built from the pinned Valargroup commit with one build fix
+#   - entrypoint requires MINER_ADDRESS and carries no fallback address
+#   - no bundled CPU miner; scripts/stratum_probe.py submits test shares
+#
+# Not an Umbrel app. Do not run this on an Umbrel.
+
+name: umbrel-zcash-regtest
+
+services:
+  zakura:
+    image: zakuracore/zakura:1.11.0
+    environment:
+      ZAKURA_NETWORK__NETWORK: Regtest
+      # Same choice as the upstream mining stack: legacy TCP peer stack only.
+      ZAKURA_NETWORK__P2P_STACK: legacy
+      ZAKURA_RPC__LISTEN_ADDR: 0.0.0.0:18232
+      ZAKURA_RPC__ENABLE_COOKIE_AUTH: "false"
+      ZAKURA_HEALTH__LISTEN_ADDR: 0.0.0.0:8080
+      # Fresh chain on every start. Nothing to sync on regtest.
+      ZAKURA_STATE__EPHEMERAL: "true"
+      # Coinbase payout address for blocks this node builds.
+      ZAKURA_MINING__MINER_ADDRESS: ${MINER_ADDRESS:?MINER_ADDRESS is required}
+      ZAKURA_MINING__EXTRA_COINBASE_DATA: ${MINER_DATA:-umbrel-zcash-regtest}
+    ports:
+      - "127.0.0.1:${RPC_PORT:-18232}:18232"
+    networks:
+      - mining
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - mining
+    restart: unless-stopped
+
+  s-nomp:
+    build:
+      context: ./s-nomp
+      dockerfile: Dockerfile
+      additional_contexts:
+        s-nomp-src: https://github.com/valargroup/s-nomp.git#749658d21f30a96358f202eba4e01dd752a11f02
+    image: umbrel-zcash-s-nomp:749658d
+    environment:
+      ZEBRA_HOST: zakura
+      ZEBRA_RPC_PORT: "18232"
+      REDIS_HOST: redis
+      STRATUM_PORT: ${STRATUM_PORT:-3333}
+      CPU_STRATUM_PORT: ${CPU_STRATUM_PORT:-3334}
+      ASIC_DIFFICULTY: ${ASIC_DIFFICULTY:-64}
+      CPU_DIFFICULTY: ${CPU_DIFFICULTY:-0.000125}
+      # s-nomp only knows Mainnet and Testnet. Regtest uses testnet address
+      # encoding, so Testnet selects the right coin file.
+      NETWORK: Testnet
+      POOL_ADDRESS: ${MINER_ADDRESS}
+      REGTEST_SHARE_CHECK: ${REGTEST_SHARE_CHECK:-0}
+    ports:
+      - "127.0.0.1:${STRATUM_PORT:-3333}:3333"
+      - "127.0.0.1:${CPU_STRATUM_PORT:-3334}:3334"
+      - "127.0.0.1:${POOL_UI_PORT:-8080}:8080"
+    depends_on:
+      zakura:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - mining
+    restart: unless-stopped
+    volumes:
+      - ./s-nomp-entrypoint.sh:/app/s-nomp-entrypoint.sh:ro
+    entrypoint: ["/app/s-nomp-entrypoint.sh"]
+
+networks:
+  mining:
+    driver: bridge
