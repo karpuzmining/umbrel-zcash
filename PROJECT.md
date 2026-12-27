@@ -21,7 +21,7 @@ Unless changed:
 ## Plan
 
 - [x] Local regtest stack: Zakura node + Redis + Valargroup s-nomp, placeholder payout address, confirm getblocktemplate, stratum connect, one accepted share.
-  - Done on Dec 26, 2026 for getblocktemplate, stratum connect, and one accepted share. The accepted share needed the local-only regtest share check. The share did not produce a block. Evidence: `local/README.md`, section "Test run".
+  - Done on Dec 26, 2026 for getblocktemplate, stratum connect, and one accepted share. The accepted share needed the local-only regtest share check. A submitted share now produces blocks on the regtest node: `getblockcount` went from 0 to 1, then to 2. Evidence: `local/README.md`, section "Block test run".
 - [ ] Package as an Umbrel app, using the Hydrapool Umbrel store (`hydrapool-umbrel-store`) as the packaging reference: `umbrel-app-store.yml`, `umbrel-app.yml`, `docker-compose.yml` with `app_proxy`, `exports.sh`, and hooks.
   - Pin images by digest and publish multi-arch images (amd64 and arm64) for Umbrel Home.
   - The operator enters the payout address in the app. No address is baked into the package.
@@ -33,3 +33,5 @@ Unless changed:
 
 - s-nomp checks Equihash (200, 9) solutions. Zakura regtest uses (48, 5) solutions and disables proof of work, so regtest share acceptance needs the local-only check in `local/s-nomp-entrypoint.sh`.
 - Zakura's mining compose pins Valargroup s-nomp at 749658d21f30a96358f202eba4e01dd752a11f02.
+- nickpio/umbrel-zcash v0.1.28 is a useful reference for the node dashboard and Zakura release updates, but it has no pool, its published image is amd64 only, and its license is PolyForm Noncommercial 1.0.0, so do not copy its code.
+- Default Zakura regtest never activates NU5, and s-nomp writes the NU5 header commitment, so the local stack activates NU5 and NU6 at height 1. See `local/README.md`.

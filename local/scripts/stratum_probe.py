@@ -78,11 +78,12 @@ def header_hash(job, ntime, nonce_hex, solution_hex):
     p = job["params"]
     version, prevhash, merkleroot, reserved, _, nbits = p[1], p[2], p[3], p[4], p[5], p[6]
     h = bytes.fromhex(version)
-    h += bytes.fromhex(prevhash)[::-1]
+    # s-nomp sends previousblockhash and nbits already in header byte order.
+    h += bytes.fromhex(prevhash)
     h += bytes.fromhex(merkleroot)
     h += bytes.fromhex(reserved)
     h += bytes.fromhex(ntime)
-    h += bytes.fromhex(nbits)[::-1]
+    h += bytes.fromhex(nbits)
     h += bytes.fromhex(nonce_hex)
     h += bytes.fromhex(solution_hex)
     return hashlib.sha256(hashlib.sha256(h).digest()).digest()

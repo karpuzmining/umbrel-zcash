@@ -55,6 +55,8 @@ sudo docker compose down
 - `REGTEST_SHARE_CHECK=1` makes `s-nomp-entrypoint.sh` accept the regtest solution shape (compact size 0x24 plus 36 bytes) and skip Equihash verification for that shape. Share difficulty is still checked. This is only for local regtest. It must stay off for testnet and mainnet.
 - s-nomp has no regtest mode. It runs with `NETWORK=Testnet`, which selects the testnet coin file. Regtest uses testnet address encoding.
 - The entrypoint requires `MINER_ADDRESS`. The upstream fallback pool addresses were removed.
+- Default Zakura regtest activates Overwinter through Canopy at height 1 and never activates NU5. Before NU5 the block header reserved field holds the chain history root, and at the Heartwood activation block (height 1 here) it must be 32 zero bytes. s-nomp always writes the NU5 block commitment, `defaultroots.blockcommitmentshash`. `zakura-regtest.toml` activates NU5 and NU6 at height 1, so regtest uses the same NU5 header commitment as mainnet and testnet. NU6.1 and later stay inactive because NU6.1 at height 1 made Zakura reject the block with `missing lockbox disbursements for NU6.1 activation block`. The node reads this file through `CONFIG_FILE_PATH`. Payout address, ephemeral state, and listen addresses are still set by the environment in `docker-compose.yml`.
+- `scripts/stratum_probe.py` hashes the header the way s-nomp builds it. s-nomp sends `previousblockhash` and `nbits` in `mining.notify` already in header byte order, so the probe does not reverse them.
 - Upstream builds s-nomp with `Dockerfile.arch`. That build failed here: first `patch: command not found`, then `ERROR: The Python ssl extension was not compiled. Missing the OpenSSL lib?`. `s-nomp/Dockerfile` builds the same pinned source on Ubuntu 22.04 with Node 10.24.1 and keeps the upstream npm steps, dummy libboost_system, and Zebra RPC patches.
 
 ## Test run
@@ -85,11 +87,57 @@ Accepted share, `REGTEST_SHARE_CHECK=1`: passed. The pool answered:
 
 Redis then held `validShares` = 1 for the probe worker in `zcash_testnet:shares:roundCurrent`, plus `invalidShares` = 7 from the earlier rejected attempts.
 
-The accepted share did not add a block. `getblockcount` stayed 0. s-nomp logged no block candidate or submission. Finding out why is still open.
+The accepted share did not add a block. `getblockcount` stayed 0. s-nomp logged no block candidate or submission.
+
+## Why the accepted share was not a block, and the fix
+
+There were two separate causes.
+
+1. The probe hashed the wrong header. It reversed the job's `previousblockhash` and `nbits`, but s-nomp already sends both in header byte order. For the share submitted at 20:15 ET on Dec 26, 2026, job `cccf`, the probe computed hash `0309297987839ce0...`, which meets the regtest target `0f0f0f00...`. s-nomp computed `2fe855535b7e84d9...` for the same share. That is above the block target but below the port 3334 share target `fa0000...`, so the share was accepted and was not a block candidate. s-nomp only submits a block when the hash it computes meets the block target. Fixed in `scripts/stratum_probe.py`.
+2. With the probe fixed, the share became a block candidate and s-nomp submitted it, but Zakura rejected it. On default regtest, height 1 is the Heartwood activation block, where the header reserved field must be 32 zero bytes:
+
+```
+2026-12-27 01:16:25 [Pool] [zcash_testnet] (Thread 1) Daemon instance 0 rejected a supposedly valid block
+mined block failed verification error=Ok(Block { source: Commit(ValidateContextError(InvalidBlockCommitment(InvalidChainHistoryActivationReserved { actual: [61, 129, 66, 62, 96, 146, 90, 66, 221, 63, 23, 77, 167, 123, 39, 205, 0, 22, 91, 227, 102, 210, 252, 214, 74, 103, 76, 156, 77, 97, 113, 105] }))) }) ... height=Height(1)
+```
+
+The rejected reserved value is `defaultroots.blockcommitmentshash` (`6971614d...42813d`) in header byte order. The template's `defaultroots.chainhistoryroot` was all zeros. s-nomp was not changed. Instead the local regtest node now activates NU5 and NU6 at height 1 (`zakura-regtest.toml`), where the NU5 commitment s-nomp writes is the correct header field.
+
+Activating NU5, NU6, and NU7 at height 1 was also tried. Zakura rejected that block with `missing lockbox disbursements for NU6.1 activation block`, so NU6.1 and later are not activated.
+
+## Block test run
+
+Dec 26, 2026, about 20:20 ET, same box and images as above, fresh chain, `REGTEST_SHARE_CHECK=1`, fixed probe.
+
+`getblockcount` before: 0.
+
+```
+RESULT found nonce=6000000007000000000000000000000000000000000000000000000000000000 hash=033f53f277f07068d2fb5b9382b9fb0a4ac30d9385498e47903dbb67d494e0e2 after 8 tries
+RESULT share response result=true error=null
+```
+
+s-nomp:
+
+```
+2026-12-27 01:20:32 [Pool] [zcash_testnet] (Thread 1) Submitted Block using submitblock successfully to daemon instance(s)
+2026-12-27 01:20:32 [Pool] [zcash_testnet] (Thread 1) Block found: 033f53f277f07068d2fb5b9382b9fb0a4ac30d9385498e47903dbb67d494e0e2 by tmJymvcUCn1ctbghvTJpXBwHiMEB8P6wxNV.probe
+```
+
+Zakura:
+
+```
+mined block accepted hash=block::Hash("033f53f277f07068d2fb5b9382b9fb0a4ac30d9385498e47903dbb67d494e0e2") height=Height(1) method="submitblock"
+```
+
+`getblockcount` after: 1. `getbestblockhash`: `033f53f277f07068d2fb5b9382b9fb0a4ac30d9385498e47903dbb67d494e0e2`, the same hash the probe computed. The pool then sent a new job `ccce` on the previous block `033f53f2...`.
+
+A second share, worker `probe2`, produced height 2, hash `08398841971ef51215bd82eccdf10af711aebce67d517481831b7dc46f5187fa`. `getblockcount` after: 2.
+
+A malformed share was still rejected: `result=false error=[20, "Error: Incorrect size of solution (2), expected 2694"]`.
 
 ## Not done yet
 
-- Why an accepted share that meets the regtest target is not submitted as a block.
+- Restarting the s-nomp container reapplies `s-nomp-entrypoint.sh` to an already patched `jobManager.js`, and it exits with `REGTEST_SHARE_CHECK: expected share checks not found`. Recreating the container works.
 - A testnet run with a real Equihash (200, 9) miner and the stock share check.
 - arm64 build of the s-nomp image.
 - Umbrel packaging.

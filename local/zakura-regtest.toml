@@ -1,0 +1,28 @@
+# Zakura configuration for the local regtest stack.
+# Mounted read-only and selected with CONFIG_FILE_PATH.
+#
+# Default Zakura regtest activates Overwinter through Canopy at height 1 and
+# never activates NU5. Before NU5 the block header reserved field holds the
+# chain history root, and at the Heartwood activation block it must be 32 zero
+# bytes. s-nomp always writes the NU5 block commitment
+# (defaultroots.blockcommitmentshash), so on default regtest Zakura rejects
+# every submitted block with InvalidChainHistoryActivationReserved.
+#
+# Activating NU5 and NU6 at height 1 makes regtest use the same NU5 header
+# commitment as mainnet and testnet, which s-nomp writes correctly.
+# NU6.1 and later are left inactive: with NU6.1 at height 1, Zakura rejected
+# the block with "missing lockbox disbursements for NU6.1 activation block".
+
+[network]
+network = { regtest = true, params = { activation_heights = { NU5 = 1, NU6 = 1 } } }
+p2p_stack = "legacy"
+
+[state]
+ephemeral = true
+
+[rpc]
+listen_addr = "0.0.0.0:18232"
+enable_cookie_auth = false
+
+[health]
+listen_addr = "0.0.0.0:8080"

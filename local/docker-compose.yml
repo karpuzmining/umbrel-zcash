@@ -3,7 +3,8 @@
 # Adapted from Zakura v1.11.0 docker/mining/docker-compose.yml
 # (Zakura node + Redis + Valargroup s-nomp), changed for local regtest:
 #   - published image zakuracore/zakura:1.11.0 instead of a source build
-#   - network Regtest, ephemeral chain state, no peer port published
+#   - network Regtest with NU5 and NU6 active from height 1, ephemeral chain
+#     state, no peer port published
 #   - RPC reachable on 127.0.0.1 only, for local checks
 #   - s-nomp built from the pinned Valargroup commit with one build fix
 #   - entrypoint requires MINER_ADDRESS and carries no fallback address
@@ -17,9 +18,8 @@ services:
   zakura:
     image: zakuracore/zakura:1.11.0
     environment:
-      ZAKURA_NETWORK__NETWORK: Regtest
-      # Same choice as the upstream mining stack: legacy TCP peer stack only.
-      ZAKURA_NETWORK__P2P_STACK: legacy
+      # Regtest with NU5 and NU6 active from height 1. See zakura-regtest.toml.
+      CONFIG_FILE_PATH: /etc/zakura/zakura-regtest.toml
       ZAKURA_RPC__LISTEN_ADDR: 0.0.0.0:18232
       ZAKURA_RPC__ENABLE_COOKIE_AUTH: "false"
       ZAKURA_HEALTH__LISTEN_ADDR: 0.0.0.0:8080
@@ -28,6 +28,8 @@ services:
       # Coinbase payout address for blocks this node builds.
       ZAKURA_MINING__MINER_ADDRESS: ${MINER_ADDRESS:?MINER_ADDRESS is required}
       ZAKURA_MINING__EXTRA_COINBASE_DATA: ${MINER_DATA:-umbrel-zcash-regtest}
+    volumes:
+      - ./zakura-regtest.toml:/etc/zakura/zakura-regtest.toml:ro
     ports:
       - "127.0.0.1:${RPC_PORT:-18232}:18232"
     networks:
