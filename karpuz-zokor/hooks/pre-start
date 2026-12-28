@@ -23,7 +23,7 @@ if [ -z "${src}" ]; then
     root=$(CDPATH= cd -- "${hook_dir}/../../" && pwd)
   fi
   if [ -d "${root}/app-stores" ]; then
-    for dir in "${root}"/app-stores/*/karpuz-zecshade; do
+    for dir in "${root}"/app-stores/*/karpuz-zokor; do
       if [ -f "${dir}/portal/server.py" ]; then
         src="${dir}"
       fi
@@ -32,25 +32,25 @@ if [ -z "${src}" ]; then
 fi
 
 if [ -z "${src}" ] || [ ! -f "${src}/portal/server.py" ] || [ ! -f "${src}/scripts/run-zakura.sh" ] || [ ! -f "${src}/scripts/run-s-nomp.sh" ] || [ ! -f "${src}/scripts/s-nomp-entrypoint.sh" ]; then
-  echo "Zecshade pre-start: store checkout not found; leaving app-data files in place"
+  echo "Zokor pre-start: store checkout not found; leaving app-data files in place"
   exit 0
 fi
 
 src_real=$(CDPATH= cd -- "${src}" && pwd)
 data_real=$(CDPATH= cd -- "${APP_DATA_DIR}" && pwd)
 if [ "${src_real}" = "${data_real}" ]; then
-  echo "Zecshade pre-start: store and app-data are the same directory; skipping"
+  echo "Zokor pre-start: store and app-data are the same directory; skipping"
   exit 0
 fi
 
 stage=$(mktemp -d)
 if ! cp -a "${src_real}/portal" "${stage}/portal" || ! cp -a "${src_real}/scripts" "${stage}/scripts"; then
-  echo "Zecshade pre-start: could not stage files; leaving app-data files in place"
+  echo "Zokor pre-start: could not stage files; leaving app-data files in place"
   rm -rf "${stage}"
   exit 0
 fi
 
-echo "Zecshade pre-start: syncing portal and scripts from ${src_real}"
+echo "Zokor pre-start: syncing portal and scripts from ${src_real}"
 rm -rf "${data_real}/portal" "${data_real}/scripts"
 mv "${stage}/portal" "${data_real}/portal"
 mv "${stage}/scripts" "${data_real}/scripts"

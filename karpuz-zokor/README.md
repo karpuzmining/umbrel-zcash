@@ -1,4 +1,4 @@
-# Zecshade Umbrel package draft: karpuz-zecshade
+# Zokor Umbrel package draft: karpuz-zokor
 
 First draft of the Umbrel app for a Zakura Zcash node and solo pool. Modeled on the packaging in the Hydrapool Umbrel store (`karpuz-hydrapool`). Nothing here has been installed on an Umbrel, and no image or release has been published.
 
@@ -77,12 +77,12 @@ The compose file currently uses the local tag `umbrel-zcash-s-nomp:749658d`. Umb
 
 Planned published name, after approval:
 
-`ghcr.io/karpuzmining/zecshade-s-nomp:749658d`
+`ghcr.io/karpuzmining/zokor-s-nomp:749658d`
 
 Build both architectures from `local/s-nomp/Dockerfile`, with the s-nomp source pinned at `749658d21f30a96358f202eba4e01dd752a11f02`, then publish one multi-arch index that contains `linux/amd64` and `linux/arm64`. Pin the package to that index digest:
 
 ```yaml
-image: ghcr.io/karpuzmining/zecshade-s-nomp:749658d@sha256:<index-digest>
+image: ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:<index-digest>
 ```
 
 The index digest is only known after the image is pushed. A local image ID is not that digest, so do not write a local ID into `docker-compose.yml`.

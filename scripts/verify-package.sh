@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${ROOT}"
-APP=karpuz-zecshade
+APP=karpuz-zokor
 
 echo "== app store manifest =="
 python3 - << 'PY'
@@ -33,12 +33,12 @@ PY
 echo "== compose file =="
 python3 - << 'PY'
 import sys, yaml
-c = yaml.safe_load(open("karpuz-zecshade/docker-compose.yml"))
+c = yaml.safe_load(open("karpuz-zokor/docker-compose.yml"))
 s = c["services"]
 for name in ("app_proxy", "portal", "zakura", "redis", "s-nomp"):
     if name not in s:
         sys.exit(f"missing service {name}")
-if s["app_proxy"]["environment"]["APP_HOST"] != "karpuz-zecshade_portal_1":
+if s["app_proxy"]["environment"]["APP_HOST"] != "karpuz-zokor_portal_1":
     sys.exit("app_proxy does not point at the portal")
 if "mining" not in (s["portal"].get("networks") or []):
     sys.exit("portal must join the mining network to reach Zakura RPC and Redis")
@@ -75,7 +75,7 @@ for line in src.read_text().splitlines(True):
     out.append(line)
 dst.write_text("".join(out))
 PY
-APP_DATA_DIR=/tmp/karpuz-zecshade-config-check docker compose --file "${CFG}" config --quiet
+APP_DATA_DIR=/tmp/karpuz-zokor-config-check docker compose --file "${CFG}" config --quiet
 rm -f "${CFG}"
 echo "docker compose config: ok"
 
@@ -96,7 +96,7 @@ bad = []
 addr = re.compile(r"\b(t1|t3|tm)[1-9A-HJ-NP-Za-km-z]{33}\b|\b(bc1|tb1)[02-9ac-hj-np-z]{20,}\b|\bzs1[02-9ac-hj-np-z]{70,}\b|\bu1[02-9ac-hj-np-z]{40,}\b")
 secret = re.compile(r"BEGIN [A-Z ]*PRIVATE KEY|mnemonic|seed phrase", re.I)
 emoji = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
-for p in [pathlib.Path("umbrel-app-store.yml"), *pathlib.Path("karpuz-zecshade").rglob("*")]:
+for p in [pathlib.Path("umbrel-app-store.yml"), *pathlib.Path("karpuz-zokor").rglob("*")]:
     if not p.is_file() or "__pycache__" in p.parts:
         continue
     # Images and fonts are binary; decoding them as text gives false matches.
@@ -114,7 +114,7 @@ PY
 echo "== dashboard files, icon, and gallery =="
 python3 - << 'PY'
 import pathlib, struct, sys
-app = pathlib.Path("karpuz-zecshade")
+app = pathlib.Path("karpuz-zokor")
 for rel in ("portal/static/index.html", "portal/static/app.css", "portal/static/app.js", "portal/static/mark.svg",
             "portal/static/outfit.ttf", "portal/static/plex-mono.ttf", "portal/static/plex-mono-medium.ttf", "portal/static/OFL.txt",
             "icon.svg", "icon.png"):

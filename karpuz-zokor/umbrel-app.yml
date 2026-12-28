@@ -1,16 +1,16 @@
 manifestVersion: 1
-id: karpuz-zecshade
-name: Zecshade
+id: karpuz-zokor
+name: Zokor
 tagline: A Zcash node and solo mining pool on your Umbrel
 category: Mining
 version: "0.1.0"
 port: 3827
-icon: https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zecshade/icon.png
+icon: https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/icon.png
 description: >-
   Experimental software. Not yet tested on an Umbrel.
 
 
-  Zecshade runs a Zakura Zcash node together with a solo mining pool
+  Zokor runs a Zakura Zcash node together with a solo mining pool
   (s-nomp and Redis) on your Umbrel. Blocks found by your miners pay your
   own transparent address directly from the coinbase, so the pool does not
   hold a wallet or anyone's coins.
@@ -37,10 +37,10 @@ submission: https://github.com/karpuzmining/umbrel-zcash
 repo: https://github.com/zakura-core/zakura
 support: https://github.com/karpuzmining/umbrel-zcash
 gallery:
-  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zecshade/gallery/1.png
-  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zecshade/gallery/2.png
-  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zecshade/gallery/3.png
-  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zecshade/gallery/4.png
+  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/gallery/1.png
+  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/gallery/2.png
+  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/gallery/3.png
+  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/gallery/4.png
 path: ""
 defaultUsername: ""
 defaultPassword: ""

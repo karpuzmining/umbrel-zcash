@@ -1,6 +1,6 @@
 version: "3.7"
 
-# Umbrel package draft for Zecshade, the Zcash node and solo pool.
+# Umbrel package draft for Zokor, the Zcash node and solo pool.
 # Zakura node + Redis + Valargroup s-nomp, mainnet, solo only.
 #
 # The payout address is not set here. The operator enters it in the portal,
@@ -16,7 +16,7 @@ services:
   app_proxy:
     environment:
       # Container name is <app id>_<service>_1. The UI is the portal.
-      APP_HOST: karpuz-zecshade_portal_1
+      APP_HOST: karpuz-zokor_portal_1
       APP_PORT: "8080"
 
   portal:

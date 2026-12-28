@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zecshade dashboard and status API for the Zcash node and solo pool on Umbrel.
+"""Zokor dashboard and status API for the Zcash node and solo pool on Umbrel.
 
 The operator enters a transparent mainnet payout address here. It is saved to
 DATA_DIR/payout-address, which the Zakura and s-nomp supervisors watch. No
@@ -373,7 +373,7 @@ def status() -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Zecshade"
+    server_version = "Zokor"
     sys_version = ""
 
     def log_message(self, fmt, *args):

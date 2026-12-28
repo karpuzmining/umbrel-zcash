@@ -138,7 +138,7 @@ A malformed share was still rejected: `result=false error=[20, "Error: Incorrect
 ## Not done yet
 
 - A testnet run with a real Equihash (200, 9) miner and the stock share check.
-- Publishing the s-nomp image. A local arm64 build succeeded on Dec 26, 2026; see `karpuz-zecshade/README.md`.
+- Publishing the s-nomp image. A local arm64 build succeeded on Dec 26, 2026; see `karpuz-zokor/README.md`.
 - Umbrel packaging.
 
 ## Restart fix
