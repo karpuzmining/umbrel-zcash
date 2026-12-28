@@ -10,7 +10,7 @@ version: "3.7"
 # Images:
 #   zakuracore/zakura:1.11.0 and redis:7-alpine are pinned by digest.
 #   umbrel-zcash-s-nomp:749658d is built locally from local/s-nomp and is not
-#   published. It is amd64 only. Umbrel cannot pull it yet.
+#   published. It builds locally for amd64 and arm64. Umbrel cannot pull it yet.
 
 services:
   app_proxy:

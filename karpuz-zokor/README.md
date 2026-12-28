@@ -2,11 +2,13 @@
 
 First draft of the Umbrel app for a Zakura Zcash node and solo pool. Modeled on the packaging in the Hydrapool Umbrel store (`karpuz-hydrapool`). Nothing here has been installed on an Umbrel, and no image or release has been published.
 
+Overview of the project, setup, testing, and license: see the [root README](../README.md).
+
 | File | Purpose |
 |------|---------|
 | `../umbrel-app-store.yml` | Store manifest, id `karpuz`. |
 | `umbrel-app.yml` | App manifest. |
-| `docker-compose.yml` | `app_proxy`, setup portal, Zakura, Redis, and s-nomp. Mainnet, solo only. |
+| `docker-compose.yml` | `app_proxy`, dashboard (portal), Zakura, Redis, and s-nomp. Mainnet, solo only. |
 | `exports.sh` | Exports the stratum and peer ports. |
 | `hooks/pre-start` | Copies `portal/` and `scripts/` from the updated store checkout into the app data directory before start, because Umbrel updates do not copy those directories. Leaves `data/` alone. |
 | `portal/server.py` | Dashboard server and status API. The operator enters the payout address here. Node status comes from the Zakura RPC, and pool and worker stats from Redis. |

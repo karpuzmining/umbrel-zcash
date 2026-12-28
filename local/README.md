@@ -2,6 +2,8 @@
 
 Zakura node, Redis, and Valargroup s-nomp on a fresh regtest chain. This is the first build of the Umbrel Zcash node and pool project. It is not an Umbrel app.
 
+Overview of the project, setup, testing, and license: see the [root README](../README.md).
+
 Adapted from Zakura v1.11.0 `docker/mining/`.
 
 | Piece | Source |
@@ -139,7 +141,7 @@ A malformed share was still rejected: `result=false error=[20, "Error: Incorrect
 
 - A testnet run with a real Equihash (200, 9) miner and the stock share check.
 - Publishing the s-nomp image. A local arm64 build succeeded on Dec 26, 2026; see `karpuz-zokor/README.md`.
-- Umbrel packaging.
+- Umbrel packaging. A draft package is in `karpuz-zokor/`. It has not been installed on an Umbrel.
 
 ## Restart fix
 
