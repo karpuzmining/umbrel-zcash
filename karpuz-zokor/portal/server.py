@@ -30,6 +30,19 @@ CPU_STRATUM_PORT = os.environ.get("ZCASH_CPU_STRATUM_PORT", "45334")
 DEVICE = os.environ.get("DEVICE_DOMAIN_NAME", "umbrel.local")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
+# s-nomp's stats code (libs/stats.js) was written for Bitcoin. It turns the
+# summed share difficulties into a hashrate with the Bitcoin multiplier 2^32,
+# but one Zcash (Equihash) difficulty unit is 8192 solutions, so every pool,
+# worker, and history hashrate it stores is 2^32 / 8192 = 524288 times too
+# high. It also stores each worker's difficulty multiplied by 8192. The
+# portal corrects both here. Each entry in <coin>:hashrate is one share,
+# "<difficulty>:<worker>:<time ms>", with a negative difficulty for a
+# rejected share, so the portal counts those entries to show true share
+# counts instead of s-nomp's per-worker difficulty sums.
+SNOMP_HASHRATE_FACTOR = 2 ** 32 / 8192
+SNOMP_WORKER_DIFF_FACTOR = 8192
+STATS_WINDOW = 300  # website.stats.hashrateWindow default, in seconds
+
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
@@ -250,6 +263,51 @@ def parse_block(entry: str):
     return {"height": height, "hash": parts[0], "worker": _worker_label(worker), "time": when}
 
 
+def _scaled(value, factor: float):
+    n = _num(value)
+    if n is None:
+        return None
+    scaled = n / factor
+    rounded = round(scaled, 12)
+    return int(rounded) if float(rounded).is_integer() else rounded
+
+
+def parse_share_entry(entry: str):
+    # "<difficulty>:<worker>:<time ms>"; difficulty is negative when rejected.
+    parts = str(entry).split(":")
+    if len(parts) < 3:
+        return None
+    try:
+        difficulty = float(parts[0])
+        when = int(parts[-1]) // 1000
+    except ValueError:
+        return None
+    worker = ":".join(parts[1:-1])
+    if not worker or difficulty != difficulty:
+        return None
+    return {"difficulty": difficulty, "worker": worker, "time": when}
+
+
+def count_shares(entries, start: int, end: int) -> dict:
+    """Count accepted and rejected shares per worker with start <= time <= end.
+
+    Also keeps the difficulty of each worker's latest accepted share."""
+    counts: dict = {}
+    for entry in entries or []:
+        share = parse_share_entry(entry)
+        if share is None or share["time"] < start or share["time"] > end:
+            continue
+        c = counts.setdefault(share["worker"], {"valid": 0, "invalid": 0, "difficulty": None, "last": -1})
+        if share["difficulty"] > 0:
+            c["valid"] += 1
+            if share["time"] >= c["last"]:
+                c["difficulty"] = share["difficulty"]
+                c["last"] = share["time"]
+        elif share["difficulty"] < 0:
+            c["invalid"] += 1
+    return counts
+
+
 def pool_status(configured: bool) -> dict:
     if not configured:
         return {"available": False, "state": "waiting"}
@@ -264,9 +322,14 @@ def pool_status(configured: bool) -> dict:
         totals = {}
         blocks = []
         pool_names = []
+        share_entries = {}
         for key in keys:
             name = key[: -len(":stats")]
             pool_names.append(name)
+            try:
+                share_entries[name] = r.cmd("ZRANGE", f"{name}:hashrate", 0, -1) or []
+            except RedisError:
+                share_entries[name] = None
             for field, value in _pairs(r.cmd("HGETALL", key)).items():
                 n = _num(value)
                 if n is not None:
@@ -292,23 +355,48 @@ def pool_status(configured: bool) -> dict:
         return {"available": False, "state": "no stats yet"}
 
     pool = {}
+    pool_name = None
     if snapshot:
         pools = snapshot.get("pools") or {}
         for name in pool_names or list(pools):
             if name in pools:
                 pool = pools[name]
+                pool_name = name
                 break
         if not pool and pools:
-            pool = next(iter(pools.values()))
+            pool_name, pool = next(iter(pools.items()))
+
+    # Share counts and exact difficulty come from the share entries in the
+    # same window the snapshot covers, which ends at the snapshot time.
+    counts = None
+    entries = share_entries.get(pool_name) if pool_name is not None else None
+    if entries is None and len(share_entries) == 1:
+        entries = next(iter(share_entries.values()))
+    snapshot_time = _num(snapshot.get("time")) if snapshot else None
+    if entries is not None and snapshot_time:
+        counts = count_shares(entries, int(snapshot_time) - STATS_WINDOW, int(snapshot_time))
 
     workers = []
     for name, w in (pool.get("workers") or {}).items():
+        full_name = str(w.get("name") or name)
+        difficulty = _scaled(w.get("diff"), SNOMP_WORKER_DIFF_FACTOR)
+        shares = _num(w.get("shares"))
+        invalid = _num(w.get("invalidshares"))
+        if counts is not None:
+            c = counts.get(full_name) or counts.get(str(name)) or {"valid": 0, "invalid": 0, "difficulty": None}
+            shares = c["valid"]
+            invalid = c["invalid"]
+            if c["difficulty"] is not None:
+                difficulty = _num(c["difficulty"])
+        elif shares is not None and difficulty:
+            # No share entries available: the stored shares are a difficulty sum.
+            shares = _num(round(shares / difficulty, 3))
         workers.append({
-            "name": _worker_label(str(w.get("name") or name)),
-            "hashrate": _num(w.get("hashrate")),
-            "shares": _num(w.get("shares")),
-            "invalid_shares": _num(w.get("invalidshares")),
-            "difficulty": _num(w.get("diff")),
+            "name": _worker_label(full_name),
+            "hashrate": _scaled(w.get("hashrate"), SNOMP_HASHRATE_FACTOR),
+            "shares": shares,
+            "invalid_shares": invalid,
+            "difficulty": difficulty,
         })
     workers.sort(key=lambda w: (-(w["hashrate"] or 0), w["name"]))
 
@@ -330,7 +418,7 @@ def pool_status(configured: bool) -> dict:
             continue
         history.append({
             "time": item.get("time"),
-            "hashrate": _num(p.get("hashrate")) or 0,
+            "hashrate": _scaled(p.get("hashrate"), SNOMP_HASHRATE_FACTOR) or 0,
             "workers": _num(p.get("workerCount")) or 0,
         })
 
@@ -345,7 +433,7 @@ def pool_status(configured: bool) -> dict:
         "state": "reporting" if snapshot else "totals only",
         "updated": updated,
         "age": (int(time.time()) - int(updated)) if updated else None,
-        "hashrate": _num(pool.get("hashrate")) if pool else None,
+        "hashrate": _scaled(pool.get("hashrate"), SNOMP_HASHRATE_FACTOR) if pool else None,
         "workers_online": len(workers) if pool else None,
         "valid_shares": valid,
         "invalid_shares": invalid,
