@@ -216,9 +216,9 @@
     }
     var d = pts.map(function (p, i) { return (i ? "L" : "M") + x(p.time).toFixed(1) + " " + y(p.hashrate).toFixed(1); }).join(" ");
     add("path", { d: d + " L" + x(t1).toFixed(1) + " " + y(0).toFixed(1) + " L" + x(t0).toFixed(1) + " " + y(0).toFixed(1) + " Z", fill: "url(#fill)" });
-    add("path", { d: d, fill: "none", stroke: "#27e5f7", "stroke-width": 2, "stroke-linejoin": "round" });
+    add("path", { d: d, fill: "none", stroke: "#f03cf0", "stroke-width": 2, "stroke-linejoin": "round" });
     var last = pts[pts.length - 1];
-    add("circle", { cx: x(last.time), cy: y(last.hashrate), r: 4, fill: "#a6f4fb", stroke: "#27e5f7", "stroke-width": 2 });
+    add("circle", { cx: x(last.time), cy: y(last.hashrate), r: 4, fill: "#fbb8fb", stroke: "#f03cf0", "stroke-width": 2 });
     add("text", { x: padL, y: h - 6, fill: "#948f85", "font-size": 11, "font-family": "Plex Mono, monospace" }, fmtTime(t0));
     add("text", { x: w - padR, y: h - 6, fill: "#948f85", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" }, fmtTime(t1));
     box.appendChild(svg);
