@@ -1,5 +1,13 @@
 # Zokor
 
+<p align="center">
+  <img src="docs/logo.png" alt="Zokor logo" width="128" height="128">
+</p>
+
+![Zokor dashboard overview](docs/dashboard-overview.png)
+
+*Dashboard overview with the charcoal, cream, and cyan design. The screenshot uses example data and a synthetic payout address, not a real wallet.*
+
 Zokor is an Umbrel community app store package that runs a Zcash full node and a solo mining pool on your own Umbrel. It combines:
 
 - **Zakura**, a Zcash full node, which validates the chain and builds the block templates.
