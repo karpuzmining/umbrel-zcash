@@ -318,13 +318,60 @@ def count_shares(entries, start: int, end: int) -> dict:
     return counts
 
 
+BEST_SHARE_FILE = DATA_DIR / "best-share" / "best.json"
+
+
+def _difficulty(value):
+    n = _num(value)
+    if n is None or n != n or n <= 0 or n == float("inf"):
+        return None
+    return n
+
+
+def load_best_shares():
+    """Read the best share file written by the s-nomp entrypoint patch.
+
+    The recorded difficulty is the difficulty each accepted share actually
+    reached (shareDiff), in the same units as the assigned share difficulty.
+    Returns None before the first accepted share or when the file is missing
+    or unreadable."""
+    try:
+        data = json.loads(BEST_SHARE_FILE.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    best = data.get("best")
+    best_diff = _difficulty(best.get("difficulty")) if isinstance(best, dict) else None
+    if best_diff is None:
+        return None
+    workers = {}
+    raw_workers = data.get("workers")
+    if isinstance(raw_workers, dict):
+        for name, item in raw_workers.items():
+            d = _difficulty(item.get("difficulty")) if isinstance(item, dict) else None
+            if d is not None:
+                workers[str(name)] = {"difficulty": d, "time": _num(item.get("time"))}
+    return {
+        "difficulty": best_diff,
+        "worker": _worker_label(str(best.get("worker") or "")),
+        "time": _num(best.get("time")),
+        "workers": workers,
+    }
+
+
 def pool_status(configured: bool) -> dict:
+    best = load_best_shares()
+    best_public = (
+        {"difficulty": best["difficulty"], "worker": best["worker"], "time": best["time"]}
+        if best else None
+    )
     if not configured:
-        return {"available": False, "state": "waiting"}
+        return {"available": False, "state": "waiting", "best_share": best_public}
     try:
         r = Redis(REDIS_HOST, REDIS_PORT)
     except OSError:
-        return {"available": False, "state": "unreachable"}
+        return {"available": False, "state": "unreachable", "best_share": best_public}
     try:
         latest = r.cmd("ZRANGE", "statHistory", -1, -1)
         history_raw = r.cmd("ZRANGE", "statHistory", -240, -1)
@@ -351,7 +398,7 @@ def pool_status(configured: bool) -> dict:
                         b["status"] = "pending" if suffix == "blocksPending" else "confirmed"
                         blocks.append(b)
     except (OSError, RedisError):
-        return {"available": False, "state": "unreachable"}
+        return {"available": False, "state": "unreachable", "best_share": best_public}
     finally:
         r.close()
 
@@ -362,7 +409,7 @@ def pool_status(configured: bool) -> dict:
         except ValueError:
             snapshot = None
     if snapshot is None and not totals:
-        return {"available": False, "state": "no stats yet"}
+        return {"available": False, "state": "no stats yet", "best_share": best_public}
 
     pool = {}
     pool_name = None
@@ -386,6 +433,7 @@ def pool_status(configured: bool) -> dict:
     if entries is not None and snapshot_time:
         counts = count_shares(entries, int(snapshot_time) - STATS_WINDOW, int(snapshot_time))
 
+    best = load_best_shares()
     workers = []
     for name, w in (pool.get("workers") or {}).items():
         full_name = str(w.get("name") or name)
@@ -401,7 +449,10 @@ def pool_status(configured: bool) -> dict:
         elif shares is not None and difficulty:
             # No share entries available: the stored shares are a difficulty sum.
             shares = _num(round(shares / difficulty, 3))
+        best_workers = best["workers"] if best else {}
+        worker_best = best_workers.get(full_name) or best_workers.get(str(name))
         workers.append({
+            "best_share": worker_best["difficulty"] if worker_best else None,
             "name": _worker_label(full_name),
             "hashrate": _scaled(w.get("hashrate"), SNOMP_HASHRATE_FACTOR),
             "shares": shares,
@@ -448,6 +499,10 @@ def pool_status(configured: bool) -> dict:
         "valid_shares": valid,
         "invalid_shares": invalid,
         "blocks_found": found,
+        "best_share": (
+            {"difficulty": best["difficulty"], "worker": best["worker"], "time": best["time"]}
+            if best else None
+        ),
         "workers": workers,
         "blocks": blocks[:10],
         "history": history,

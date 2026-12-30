@@ -218,6 +218,11 @@ for rel in ("portal/static/app.css", "portal/static/app.js", "portal/static/inde
 for rel in ("portal/static/mark.svg", "icon.svg"):
     if 'fill="#1f2124"' not in (app / rel).read_text():
         sys.exit(f"{rel} does not use the charcoal background #1f2124")
+css = (app / "portal/static/app.css").read_text()
+if "--bg: #111214;" not in css:
+    sys.exit("portal/static/app.css page background --bg must be the darker grey #111214")
+if 'content="#111214"' not in (app / "portal/static/index.html").read_text():
+    sys.exit("index.html theme-color must match the page background #111214")
 if "mark.svg" not in (app / "portal/static/index.html").read_text():
     sys.exit("index.html does not reference mark.svg")
 print(f"dashboard files present; icon 512x512; {len(gallery)} gallery screenshots 1440px wide; old palette absent")

@@ -19,13 +19,13 @@
 
 :root {
   color-scheme: dark;
-  --bg: #1a1c1f;
-  --bg-raised: #1f2124;
-  --panel: #24272b;
-  --panel-2: #2b2f33;
-  --inset: #17191b;
-  --line: #34383d;
-  --line-strong: #474c52;
+  --bg: #111214;
+  --bg-raised: #18191c;
+  --panel: #1d1f22;
+  --panel-2: #25282c;
+  --inset: #0c0d0f;
+  --line: #2e3237;
+  --line-strong: #43484e;
   --text: #fef7e6;
   --muted: #b9b3a6;
   --faint: #948f85;
@@ -735,4 +735,28 @@ input::placeholder { color: var(--faint); font-family: var(--sans); }
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Best share, recorded from the difficulty each accepted share reached. */
+.hero { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.hero-best {
+  grid-column: 4;
+  grid-row: 1;
+  min-width: 190px;
+  padding: 14px 18px 14px 28px;
+  border-left: 1px solid var(--line);
+}
+.hero-best .kicker { margin-bottom: 6px; }
+.hero-best-value {
+  font: 500 34px/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+.hero-best-value.dim { color: var(--faint); }
+.hero-best-note { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-width: 220px; }
+.hero-side[hidden] + .hero-best { border-left: 1px solid var(--line); }
+@media (max-width: 1040px) {
+  .hero { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .hero-best { grid-column: 1 / -1; grid-row: auto; border-left: 0; border-top: 1px solid var(--line); padding: 14px 0 0; }
 }

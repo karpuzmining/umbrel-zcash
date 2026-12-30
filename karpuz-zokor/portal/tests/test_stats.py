@@ -152,7 +152,7 @@ class StatsCorrectionTests(unittest.TestCase):
         self.assertIsNone(server.parse_share_entry("64:only"))
 
     def test_unconfigured(self):
-        self.assertEqual(server.pool_status(False), {"available": False, "state": "waiting"})
+        self.assertEqual(server.pool_status(False), {"available": False, "state": "waiting", "best_share": None})
 
 
 if __name__ == "__main__":

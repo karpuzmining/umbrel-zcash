@@ -216,4 +216,119 @@ if (stockCount === 1 && guardedCount === 0 && markerCount === 0) {
 }
 NODE
 
+# Best share recorder.
+#
+# s-nomp computes the difficulty each submitted share actually reached
+# (shareDiff in stratum-pool jobManager.js) and compares it with the
+# difficulty assigned to the miner, but it only stores the assigned
+# difficulty (shareData.difficulty) in Redis. The best share is the highest
+# shareDiff of an accepted share, in the same units as the assigned share
+# difficulty (64 on the ASIC port).
+#
+# This adds a listener on the pool's own "share" event in pool.js, next to
+# the one that submits found blocks. It records accepted shares only and
+# keeps the best value overall and per worker in BEST_SHARE_FILE, which the
+# portal reads. The file lives in a directory mounted from the app data, so
+# the best share survives container restarts and updates. Recording never
+# changes share validation, and a recording error is logged, not thrown.
+#
+# Like the other patches, this runs again on a container restart, so it
+# looks at the current state of pool.js and only changes what needs changing.
+node <<'NODE'
+const fs = require("fs");
+const path = "/app/node_modules/stratum-pool/lib/pool.js";
+let src = fs.readFileSync(path, "utf8");
+
+const anchor = [
+    "        }).on('share', function (shareData, blockHex) {",
+    "            //console.log('share :', isValidShare, isValidBlock, shareData)",
+    "            var isValidShare = !shareData.error;",
+    "            var isValidBlock = !!blockHex;",
+    ""
+].join("\n");
+
+const recorder = [
+    "        }).on('share', function (shareData, blockHex) {",
+    "            // zokor best share recorder: records accepted shares only, changes no share decision",
+    "            try {",
+    "                var zokorBestFile = process.env.BEST_SHARE_FILE || '';",
+    "                var zokorDiff = shareData && !shareData.error ? parseFloat(shareData.shareDiff) : NaN;",
+    "                if (zokorBestFile && isFinite(zokorDiff) && zokorDiff > 0) {",
+    "                    var zokorFs = require('fs');",
+    "                    var zokorLock = zokorBestFile + '.lock';",
+    "                    var zokorLocked = false;",
+    "                    for (var zokorTry = 0; zokorTry < 100 && !zokorLocked; zokorTry++) {",
+    "                        try {",
+    "                            zokorFs.mkdirSync(zokorLock);",
+    "                            zokorLocked = true;",
+    "                        } catch (lockErr) {",
+    "                            if (lockErr.code !== 'EEXIST') throw lockErr;",
+    "                            try {",
+    "                                // Drop a lock left behind by a process that died while holding it.",
+    "                                if (Date.now() - zokorFs.statSync(zokorLock).mtimeMs > 30000) zokorFs.rmdirSync(zokorLock);",
+    "                            } catch (staleErr) {}",
+    "                            var zokorWaitUntil = Date.now() + 5;",
+    "                            while (Date.now() < zokorWaitUntil) {}",
+    "                        }",
+    "                    }",
+    "                    if (!zokorLocked) throw new Error('could not lock ' + zokorLock);",
+    "                    try {",
+    "                        var zokorState = {version: 1, best: null, workers: {}};",
+    "                        try {",
+    "                            var zokorRead = JSON.parse(zokorFs.readFileSync(zokorBestFile, 'utf8'));",
+    "                            if (zokorRead && typeof zokorRead === 'object') {",
+    "                                if (zokorRead.best && isFinite(zokorRead.best.difficulty)) zokorState.best = zokorRead.best;",
+    "                                if (zokorRead.workers && typeof zokorRead.workers === 'object') zokorState.workers = zokorRead.workers;",
+    "                            }",
+    "                        } catch (readErr) {}",
+    "                        var zokorNow = Math.floor(Date.now() / 1000);",
+    "                        var zokorWorker = String(shareData.worker || '');",
+    "                        var zokorChanged = false;",
+    "                        if (!zokorState.best || zokorDiff > zokorState.best.difficulty) {",
+    "                            zokorState.best = {difficulty: zokorDiff, worker: zokorWorker, time: zokorNow};",
+    "                            zokorChanged = true;",
+    "                        }",
+    "                        var zokorPrev = Object.prototype.hasOwnProperty.call(zokorState.workers, zokorWorker) ? zokorState.workers[zokorWorker] : null;",
+    "                        if (zokorWorker && (!zokorPrev || !(zokorPrev.difficulty >= zokorDiff))) {",
+    "                            zokorState.workers[zokorWorker] = {difficulty: zokorDiff, time: zokorNow};",
+    "                            zokorChanged = true;",
+    "                        }",
+    "                        if (zokorChanged) {",
+    "                            var zokorTmp = zokorBestFile + '.tmp.' + process.pid;",
+    "                            zokorFs.writeFileSync(zokorTmp, JSON.stringify(zokorState));",
+    "                            zokorFs.renameSync(zokorTmp, zokorBestFile);",
+    "                        }",
+    "                    } finally {",
+    "                        try { zokorFs.rmdirSync(zokorLock); } catch (unlockErr) {}",
+    "                    }",
+    "                }",
+    "            } catch (zokorErr) {",
+    "                console.log('Best share recorder: ' + (zokorErr && zokorErr.message ? zokorErr.message : zokorErr));",
+    "            }",
+    "            //console.log('share :', isValidShare, isValidBlock, shareData)",
+    "            var isValidShare = !shareData.error;",
+    "            var isValidBlock = !!blockHex;",
+    ""
+].join("\n");
+
+function count(text, needle) {
+    return text.split(needle).length - 1;
+}
+
+const anchorCount = count(src, anchor);
+const recorderCount = count(src, recorder);
+const markerCount = count(src, "zokor best share recorder");
+
+if (anchorCount === 1 && recorderCount === 0 && markerCount === 0) {
+    fs.writeFileSync(path, src.replace(anchor, recorder));
+    console.log("Best share recorder applied: accepted shares update " + (process.env.BEST_SHARE_FILE || "(BEST_SHARE_FILE not set, recording off)"));
+} else if (anchorCount === 0 && recorderCount === 1 && markerCount === 1) {
+    console.log("Best share recorder already applied from an earlier start");
+} else {
+    console.error("Best share recorder: expected share handler not found in " + path +
+        " (stock: " + anchorCount + ", patched: " + recorderCount + ")");
+    process.exit(1);
+}
+NODE
+
 exec node init.js

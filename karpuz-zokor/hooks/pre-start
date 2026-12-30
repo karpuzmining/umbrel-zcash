@@ -10,7 +10,7 @@ set -u
 hook_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 APP_DATA_DIR="${APP_DATA_DIR:-$(CDPATH= cd -- "${hook_dir}/.." && pwd)}"
 
-mkdir -p "${APP_DATA_DIR}/data/zakura" 2>/dev/null || true
+mkdir -p "${APP_DATA_DIR}/data/zakura" "${APP_DATA_DIR}/data/best-share" 2>/dev/null || true
 
 has_required() {
   [ -f "$1/portal/server.py" ] &&   [ -f "$1/scripts/run-zakura.sh" ] &&   [ -f "$1/scripts/run-s-nomp.sh" ] &&   [ -f "$1/scripts/s-nomp-entrypoint.sh" ]

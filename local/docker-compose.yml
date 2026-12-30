@@ -68,6 +68,7 @@ services:
       NETWORK: Testnet
       POOL_ADDRESS: ${MINER_ADDRESS}
       REGTEST_SHARE_CHECK: ${REGTEST_SHARE_CHECK:-0}
+      BEST_SHARE_FILE: /best-share/best.json
     ports:
       - "127.0.0.1:${STRATUM_PORT:-3333}:3333"
       - "127.0.0.1:${CPU_STRATUM_PORT:-3334}:3334"
@@ -82,6 +83,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./s-nomp-entrypoint.sh:/app/s-nomp-entrypoint.sh:ro
+      - ./best-share:/best-share
     entrypoint: ["/app/s-nomp-entrypoint.sh"]
 
 networks:

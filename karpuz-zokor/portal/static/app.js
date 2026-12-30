@@ -258,7 +258,7 @@
     var table = el("table");
     var thead = el("thead");
     var hr = el("tr");
-    var workerCols = [["Worker", ""], ["Hashrate", "num"], ["Shares", "num"], ["Rejected", "num"], ["Difficulty", "num"]];
+    var workerCols = [["Worker", ""], ["Hashrate", "num"], ["Shares", "num"], ["Rejected", "num"], ["Difficulty", "num"], ["Best share", "num"]];
     workerCols.forEach(function (c) { hr.appendChild(el("th", c[1], c[0])); });
     thead.appendChild(hr);
     table.appendChild(thead);
@@ -271,11 +271,37 @@
       tr.appendChild(el("td", "num", fmtShares(wk.shares)));
       tr.appendChild(el("td", "num", fmtShares(wk.invalid_shares)));
       tr.appendChild(el("td", "num", wk.difficulty === null || wk.difficulty < 0 ? "\u2014" : String(wk.difficulty)));
+      tr.appendChild(el("td", "num", typeof wk.best_share === "number" ? fmtDifficulty(wk.best_share) : "\u2014"));
       Array.prototype.forEach.call(tr.children, function (td, i) { td.setAttribute("data-label", workerCols[i][0]); });
       tb.appendChild(tr);
     });
     table.appendChild(tb);
     return table;
+  }
+
+  function fmtDifficulty(n) {
+    if (typeof n !== "number" || !isFinite(n)) return "\u2014";
+    if (n >= 1000) return Math.round(n).toLocaleString("en-US");
+    if (n >= 100) return n.toFixed(1);
+    if (n >= 1) return n.toFixed(2);
+    return n.toPrecision(3);
+  }
+
+  function renderBestShare(pool, configured) {
+    var box = $("hero-best-value"), note = $("hero-best-note");
+    var best = pool && pool.best_share;
+    if (best && typeof best.difficulty === "number") {
+      box.textContent = fmtDifficulty(best.difficulty);
+      box.classList.remove("dim");
+      var parts = [];
+      if (best.worker) parts.push("by " + best.worker);
+      if (best.time) parts.push(fmtAgo(Math.max(0, Math.floor(Date.now() / 1000) - best.time)));
+      note.textContent = parts.length ? parts.join(", ") : "Highest difficulty reached by an accepted share";
+    } else {
+      box.textContent = "\u2014";
+      box.classList.add("dim");
+      note.textContent = configured ? "No accepted shares yet" : "Available after setup";
+    }
   }
 
   function poolUnavailableText(pool) {
@@ -356,6 +382,8 @@
       });
       side.hidden = facts.length === 0;
     }
+
+    renderBestShare(pool, s.configured);
 
     // Tiles
     if (node.reachable) {
