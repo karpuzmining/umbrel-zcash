@@ -19,13 +19,13 @@
 
 :root {
   color-scheme: dark;
-  --bg: #111214;
-  --bg-raised: #18191c;
-  --panel: #1d1f22;
-  --panel-2: #25282c;
-  --inset: #0c0d0f;
-  --line: #2e3237;
-  --line-strong: #43484e;
+  --bg: #0a0a0b;
+  --bg-raised: #0e0e10;
+  --panel: #121214;
+  --panel-2: #18181b;
+  --inset: #060607;
+  --line: #232326;
+  --line-strong: #343438;
   --text: #fef7e6;
   --muted: #b9b3a6;
   --faint: #948f85;
@@ -53,8 +53,8 @@ html { overflow-x: clip; }
 body {
   background-color: var(--bg);
   background-image:
-    radial-gradient(1100px 520px at 8% -12%, rgba(39, 229, 247, 0.07), transparent 62%),
-    radial-gradient(900px 460px at 100% -6%, rgba(254, 247, 230, 0.045), transparent 60%);
+    radial-gradient(1100px 520px at 8% -12%, rgba(39, 229, 247, 0.025), transparent 62%),
+    radial-gradient(900px 460px at 100% -6%, rgba(254, 247, 230, 0.015), transparent 60%);
   background-repeat: no-repeat;
   color: var(--text);
   font-family: var(--sans);
@@ -88,7 +88,7 @@ body {
   padding: 10px 12px 10px 12px;
   border: 1px solid var(--line);
   border-radius: 20px;
-  background: linear-gradient(180deg, rgba(254, 247, 230, 0.035), rgba(254, 247, 230, 0)), var(--bg-raised);
+  background: var(--bg-raised);
   box-shadow: var(--shadow);
 }
 .brand {
@@ -194,8 +194,7 @@ main { margin-top: 20px; }
   border-radius: 22px;
   border: 1px solid var(--line);
   background:
-    radial-gradient(520px 260px at 0% 50%, rgba(39, 229, 247, 0.10), transparent 70%),
-    linear-gradient(115deg, rgba(254, 247, 230, 0.035), rgba(254, 247, 230, 0) 55%),
+    radial-gradient(520px 260px at 0% 50%, rgba(39, 229, 247, 0.035), transparent 70%),
     var(--panel);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -205,7 +204,7 @@ main { margin-top: 20px; }
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(39, 229, 247, 0.55), rgba(254, 247, 230, 0.25), transparent);
+  background: linear-gradient(90deg, transparent, rgba(39, 229, 247, 0.28), rgba(254, 247, 230, 0.10), transparent);
 }
 .hero-mark {
   display: block;
@@ -315,7 +314,7 @@ h2 {
   padding: 16px 18px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: linear-gradient(180deg, rgba(254, 247, 230, 0.025), rgba(254, 247, 230, 0) 60%), var(--panel);
+  background: var(--panel);
   overflow: hidden;
   min-height: 118px;
   min-width: 0;

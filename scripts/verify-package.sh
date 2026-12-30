@@ -215,14 +215,19 @@ for rel in ("portal/static/app.css", "portal/static/app.js", "portal/static/inde
     for color in old_colors:
         if color in text:
             sys.exit(f"{rel} still uses the old color {color}")
-for rel in ("portal/static/mark.svg", "icon.svg"):
-    if 'fill="#1f2124"' not in (app / rel).read_text():
-        sys.exit(f"{rel} does not use the charcoal background #1f2124")
+# The store icon keeps its charcoal background. The dashboard mark has no
+# background, so it blends with the near-black dashboard surfaces.
+if 'fill="#1f2124"' not in (app / "icon.svg").read_text():
+    sys.exit("icon.svg does not use the charcoal background #1f2124")
+if "<rect" in (app / "portal/static/mark.svg").read_text():
+    sys.exit("portal/static/mark.svg still has a background rectangle")
 css = (app / "portal/static/app.css").read_text()
-if "--bg: #111214;" not in css:
-    sys.exit("portal/static/app.css page background --bg must be the darker grey #111214")
-if 'content="#111214"' not in (app / "portal/static/index.html").read_text():
-    sys.exit("index.html theme-color must match the page background #111214")
+if "--bg: #0a0a0b;" not in css:
+    sys.exit("portal/static/app.css page background --bg must be the near-black #0a0a0b")
+if "--panel: #121214;" not in css:
+    sys.exit("portal/static/app.css panel color --panel must be #121214")
+if 'content="#0a0a0b"' not in (app / "portal/static/index.html").read_text():
+    sys.exit("index.html theme-color must match the page background #0a0a0b")
 if "mark.svg" not in (app / "portal/static/index.html").read_text():
     sys.exit("index.html does not reference mark.svg")
 print(f"dashboard files present; icon 512x512; {len(gallery)} gallery screenshots 1440px wide; old palette absent")

@@ -1,6 +1,5 @@
-<!-- Zokor logo by Ryan (karpuzmining). Traced from the supplied artwork; background recolored from black to charcoal #1f2124. -->
+<!-- Zokor logo by Ryan (karpuzmining). Traced from the supplied artwork; background removed so the mark blends with the dashboard surface. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="512" height="512">
-<rect width="1254" height="1254" fill="#1f2124"/>
 <g transform="translate(0.000000,1254.000000) scale(0.100000,-0.100000)"
 fill="#fef7e6" stroke="none">
 <path d="M6770 11059 c-744 -62 -1380 -224 -1985 -506 -77 -35 -151 -72 -164
