@@ -89,6 +89,72 @@ test -x ${APP}/hooks/pre-start
 cmp ${APP}/scripts/s-nomp-entrypoint.sh local/s-nomp-entrypoint.sh
 echo "shell syntax ok; packaged s-nomp entrypoint matches local/s-nomp-entrypoint.sh"
 
+echo "== every service whose script reads /data mounts the data directory =="
+python3 - << 'PY'
+import pathlib, re, sys, yaml
+
+app = pathlib.Path("karpuz-zokor")
+compose = yaml.safe_load((app / "docker-compose.yml").read_text())
+PREFIX = "$" + "{APP_DATA_DIR}/"
+DATA = PREFIX + "data"
+reads = re.compile(r"(^|[^\w/])/data/", re.M)
+
+def as_list(value):
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+def split_volume(vol):
+    if isinstance(vol, str):
+        parts = vol.split(":")
+        return (parts[0], parts[1]) if len(parts) >= 2 else (None, None)
+    if isinstance(vol, dict):
+        return (vol.get("source"), vol.get("target"))
+    return (None, None)
+
+def mounted_scripts(service):
+    found = []
+    for vol in as_list(service.get("volumes")):
+        source, _ = split_volume(vol)
+        if isinstance(source, str) and source.startswith(PREFIX):
+            rel = source[len(PREFIX):]
+            if rel.startswith(("scripts/", "portal/")) and (app / rel).is_file():
+                found.append(app / rel)
+    return found
+
+def reads_data(path):
+    text = path.read_text(errors="replace")
+    if reads.search(text):
+        return True
+    # A mounted script may run another packaged script.
+    for other in (app / "scripts").glob("*.sh"):
+        if other != path and other.name in text and reads.search(other.read_text(errors="replace")):
+            return True
+    return False
+
+def mounts_data_dir(service):
+    return any(split_volume(v) == (DATA, "/data") for v in as_list(service.get("volumes")))
+
+problems = []
+checked = []
+for name, service in compose["services"].items():
+    needs = [str(p.relative_to(app)) for p in mounted_scripts(service) if reads_data(p)]
+    env = service.get("environment") or {}
+    if isinstance(env, dict) and env.get("DATA_DIR") == "/data":
+        needs.append("DATA_DIR=/data")
+    if not needs:
+        continue
+    checked.append(name + " (" + ", ".join(needs) + ")")
+    if not mounts_data_dir(service):
+        problems.append("service " + name + " reads /data via " + ", ".join(needs) + " but does not mount " + DATA + " at /data")
+
+if not any(c.startswith("s-nomp ") for c in checked):
+    problems.append("s-nomp was not detected as a service that reads /data; the check is not working")
+if problems:
+    sys.exit("\n".join(problems))
+print("data directory mounted for: " + "; ".join(checked))
+PY
+
 echo "== no wallet, key, or emoji in the package =="
 python3 - << 'PY'
 import pathlib, re, sys
