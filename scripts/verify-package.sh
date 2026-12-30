@@ -29,11 +29,11 @@ for manifest in apps:
             sys.exit(f"{manifest}: missing {key}")
     for key in ("website", "submission", "support"):
         val = str(app.get(key) or "")
-        if "github.com/karpuzmining/zokor" not in val:
-            sys.exit(f"{manifest}: {key} should point at github.com/karpuzmining/zokor, got {val!r}")
+        if "github.com/karpuzmining/umbrel-zcash" not in val:
+            sys.exit(f"{manifest}: {key} should point at github.com/karpuzmining/umbrel-zcash, got {val!r}")
     icon = str(app.get("icon") or "")
-    if not icon.startswith("https://raw.githubusercontent.com/karpuzmining/zokor/main/"):
-        sys.exit(f"{manifest}: icon should point at raw.githubusercontent.com/karpuzmining/zokor/main/, got {icon!r}")
+    if not icon.startswith("https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/"):
+        sys.exit(f"{manifest}: icon should point at raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/, got {icon!r}")
 print(f"store id {store_id} prefixes {len(apps)} app(s); manifests parse")
 PY
 

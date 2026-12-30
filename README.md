@@ -36,7 +36,7 @@ Project defaults, unless changed:
 1. In your Umbrel dashboard, open **App Store**, click the **...** menu in the top right, and choose **Community App Stores**.
 2. Paste the community store URL and click **Add**:
 
-   `https://github.com/karpuzmining/zokor`
+   `https://github.com/karpuzmining/umbrel-zcash`
 
 3. Open the **Karpuz Mining - Zokor** store and install **Zokor**.
 4. Open the Zokor dashboard (port 3827), go to the **Setup** tab, and save a transparent mainnet Zcash payout address (`t1` or `t3`) from a wallet you control. Neither Zakura nor s-nomp starts until an address is saved.
