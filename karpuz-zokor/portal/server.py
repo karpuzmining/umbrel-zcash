@@ -146,12 +146,22 @@ def node_status(configured: bool) -> dict:
         synced = None
         if isinstance(progress, (int, float)):
             synced = progress >= 0.9999 and (headers is None or blocks is None or blocks >= headers)
+        chain = info.get("chain")
+        estimated_height = info.get("estimatedheight")
+        if chain == "regtest" or (
+            chain not in ("main", "mainnet", None)
+            and synced
+            and isinstance(estimated_height, (int, float))
+            and isinstance(blocks, (int, float))
+            and estimated_height > blocks + 1000
+        ):
+            estimated_height = None
         return {
             "reachable": True,
             "state": "synced" if synced else "syncing",
             "blocks": blocks,
             "headers": headers,
-            "estimated_height": info.get("estimatedheight"),
+            "estimated_height": estimated_height,
             "progress": progress,
             "difficulty": info.get("difficulty"),
             "chain": info.get("chain"),
@@ -460,6 +470,28 @@ def status() -> dict:
     }
 
 
+def check_payout_headers(headers):
+    """Reject non-JSON and cross-site POST /api/payout requests.
+
+    Requiring application/json plus a custom header (X-Zokor-Request: 1) forces
+    browsers to send a CORS preflight on cross-origin requests; this server
+    never grants CORS, so cross-site scripts are blocked even behind proxies
+    that rewrite Host. Sec-Fetch-Site and Origin: null are also checked.
+    """
+    ctype = (headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+    if ctype != "application/json":
+        return 415, "Content-Type must be application/json."
+    if (headers.get("X-Zokor-Request") or "").strip() != "1":
+        return 403, "Missing X-Zokor-Request header."
+    sec_fetch_site = (headers.get("Sec-Fetch-Site") or "").strip().lower()
+    if sec_fetch_site and sec_fetch_site not in ("same-origin", "none"):
+        return 403, "Cross-site requests are not allowed."
+    origin = (headers.get("Origin") or "").strip().lower()
+    if origin == "null":
+        return 403, "Cross-site requests are not allowed."
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Zokor"
     sys_version = ""
@@ -499,6 +531,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path.split("?", 1)[0] != "/api/payout":
             self.send_json(404, {"error": "not found"})
+            return
+        err = check_payout_headers(self.headers)
+        if err is not None:
+            self.send_json(err[0], {"error": err[1]})
             return
         try:
             length = int(self.headers.get("Content-Length") or 0)

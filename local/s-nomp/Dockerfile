@@ -72,6 +72,12 @@ ENV LD_LIBRARY_PATH="/app/node_modules/stratum-pool/node_modules/equihashverify/
 COPY --from=src docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
+LABEL org.opencontainers.image.title="Zokor s-nomp" \
+      org.opencontainers.image.description="Valargroup s-nomp Zcash Equihash solo mining pool for Zokor" \
+      org.opencontainers.image.source="https://github.com/karpuzmining/zokor" \
+      org.opencontainers.image.licenses="GPL-2.0-only" \
+      org.opencontainers.image.revision="749658d21f30a96358f202eba4e01dd752a11f02"
+
 EXPOSE 3333 8080
 
 ENTRYPOINT ["docker-entrypoint.sh"]

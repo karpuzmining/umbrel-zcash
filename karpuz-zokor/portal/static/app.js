@@ -500,7 +500,7 @@
     btn.disabled = true;
     fetch("/api/payout", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Zokor-Request": "1" },
       body: JSON.stringify({ address: $("address").value })
     }).then(function (r) {
       return r.json().then(function (j) { return { ok: r.ok, j: j }; });

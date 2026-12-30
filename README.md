@@ -17,7 +17,7 @@ Zokor is an Umbrel community app store package that runs a Zcash full node and a
 
 The repository also contains a local regtest stack that runs the same node, Redis, and pool on a throwaway regtest chain, for development and testing.
 
-Status: early development, version 0.1.0. The Umbrel package has not been installed on an Umbrel, and the s-nomp image has not been published, so Zokor cannot be installed from a store yet. See [Status](#status).
+**Status:** experimental, version 0.2.0. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet (node synced, shares accepted, pool hashrate reported); no mainnet block has been found yet. See [Status](#status) and [Known limitations](#known-limitations) (including the Zakura 1.11.0 end-of-support window).
 
 ## Why Zokor exists
 
@@ -30,6 +30,24 @@ Project defaults, unless changed:
 - Zakura is the Zcash node.
 - Solo mining only.
 - Transparent payouts first. Shielded and Unified Address payouts may come later.
+
+## Install on Umbrel
+
+1. In your Umbrel dashboard, open **App Store**, click the **...** menu in the top right, and choose **Community App Stores**.
+2. Paste the community store URL and click **Add**:
+
+   `https://github.com/karpuzmining/zokor`
+
+3. Open the **Karpuz Mining - Zokor** store and install **Zokor**.
+4. Open the Zokor dashboard (port 3827), go to the **Setup** tab, and save a transparent mainnet Zcash payout address (`t1` or `t3`) from a wallet you control. Neither Zakura nor s-nomp starts until an address is saved.
+5. Wait for Zakura to finish its initial mainnet sync.
+6. Point your Equihash miners at your Umbrel on Stratum port **45333** (difficulty 64), or **45334** for lower-difficulty miners, using your payout address (or `address.worker`) as the username and `x` as the password.
+
+Requirements for an Umbrel install:
+
+- An Umbrel running umbrelOS with community app store support (tested on umbrelOS 2.0, x86_64).
+- **Disk space:** plan for **300+ GB** of free SSD space for the full Zcash mainnet chain and growth, plus time for the initial sync.
+- A transparent mainnet payout address (`t1` or `t3`) that you control.
 
 ## Architecture
 
@@ -58,16 +76,6 @@ How the pieces work together in the Umbrel package (`karpuz-zokor/docker-compose
 - **redis** runs Redis 7. No volume is attached, so pool statistics do not survive removal of the Redis container.
 - **s-nomp** runs Valargroup s-nomp on mainnet with the stock mainnet share checks (`REGTEST_SHARE_CHECK` is `"0"`). A supervisor script, `scripts/run-s-nomp.sh`, starts the pool only after a valid payout address is saved, passes it as `POOL_ADDRESS`, and restarts the pool when the address changes.
 - All services share an internal `mining` network. The portal joins it so it can reach Zakura RPC and Redis.
-- `hooks/pre-start` copies `portal/` and `scripts/` from the updated store checkout into the app data directory before the app starts, because Umbrel updates do not copy those directories. It does not touch `data/`, so the saved payout address and the chain stay.
-
-### Ports
-
-| Host port | Service |
-|-----------|---------|
-| 3827 | Dashboard, through the Umbrel app proxy |
-| 45333 | Stratum, difficulty 64, for ASIC miners |
-| 45334 | Stratum, difficulty 0.000125, for small miners |
-| 8233 | Zcash peer port |
 
 RPC port 8232 is not published on the host. It is reachable only on the internal `mining` network. RPC cookie authentication is off because s-nomp connects to RPC without credentials.
 
@@ -79,31 +87,17 @@ RPC port 8232 is not published on the host. It is reachable only on the internal
 | `LICENSE` | GNU General Public License version 2. |
 | `THIRD_PARTY_NOTICES.md` | Licenses of the components Zokor builds on or bundles. |
 | `CONTRIBUTING.md` | How to work on the project. |
-| `PROJECT.md` | Work plan and history. |
-| `umbrel-app-store.yml` | Umbrel app store manifest, store id `karpuz`. |
-| `karpuz-zokor/` | Umbrel app package draft: `umbrel-app.yml`, `docker-compose.yml`, `exports.sh`, `hooks/pre-start`, the dashboard (`portal/`), start scripts, icon, and gallery. Details in `karpuz-zokor/README.md`. |
-| `local/` | Local regtest stack: `docker-compose.yml`, `zakura-regtest.toml`, `s-nomp/Dockerfile`, `s-nomp-entrypoint.sh`, and the Stratum test client `scripts/stratum_probe.py`. Details and earlier test records in `local/README.md`. |
+| `umbrel-app-store.yml` | Umbrel app store manifest, store id `karpuz-zokor`. |
+| `karpuz-zokor/` | Umbrel app package: `umbrel-app.yml`, `docker-compose.yml`, `exports.sh`, `hooks/pre-start`, the dashboard (`portal/`), start scripts, icon, and gallery. Details in `karpuz-zokor/README.md`. |
+| `local/` | Local regtest stack: `docker-compose.yml`, `zakura-regtest.toml`, `s-nomp/Dockerfile`, `s-nomp-entrypoint.sh`, and the Stratum test client `scripts/stratum_probe.py`. Details in `local/README.md`. |
 | `scripts/verify-package.sh` | Local checks for the package files. Does not install on an Umbrel. |
-
-## Requirements
-
-For the local regtest stack:
-
-- Docker with the Compose plugin. The test run recorded below used Docker 26.1.5 and Compose 2.26.1 on amd64 Linux.
-- Python 3, for `scripts/verify-package.sh` and `local/scripts/stratum_probe.py`. The verify script imports PyYAML.
-- `curl`.
-
-For an Umbrel, once the package can be installed:
-
-- An Umbrel that can add a community app store.
-- Enough disk space and time for a full Zcash node's first sync. The dashboard notes that a full Zcash node needs a large amount of disk space and that the first sync can take a long time.
-- A transparent mainnet payout address that you control, starting with `t1` or `t3`.
-
-The s-nomp image has been built locally for amd64 and for arm64 (arm64 under emulation). Neither image has been published.
+| `scripts/build-s-nomp-image.sh` | Multi-arch (amd64 + arm64) `docker buildx` script to publish `ghcr.io/karpuzmining/zokor-s-nomp:749658d`. |
 
 ## Run the local regtest stack
 
 The local stack runs Zakura on a fresh regtest chain, with Redis and s-nomp. It is not an Umbrel app. Do not run it on an Umbrel.
+
+Requirements: Docker with the Compose plugin, Python 3 (with PyYAML for `scripts/verify-package.sh`), and `curl`.
 
 ```bash
 cd local
@@ -130,43 +124,18 @@ curl -s -H 'Content-Type: application/json' 127.0.0.1:18232 \
   -d '{"jsonrpc":"2.0","id":1,"method":"getblocktemplate","params":[]}'
 ```
 
-Connect to Stratum and submit a test share on the low difficulty port:
+Run the Stratum test client against port 3334 to verify share acceptance and block production:
 
 ```bash
-python3 scripts/stratum_probe.py --port 3334 --mode solve
+python3 scripts/stratum_probe.py --port 3334 --mode bad
+python3 scripts/stratum_probe.py --port 3334 --mode solve --count 2
 ```
-
-Other probe modes: `--mode listen` subscribes and authorizes only, and `--mode bad` submits a malformed share that the pool should reject.
-
-Regtest differs from mainnet in ways that matter for testing:
-
-- Zakura regtest disables proof of work, and regtest blocks carry a short Equihash (48, 5) solution. s-nomp expects the mainnet 1344-byte (200, 9) solution. `REGTEST_SHARE_CHECK=1`, set in `.env.example`, makes the entrypoint accept the regtest solution shape. This is for local regtest only. The Umbrel package sets it to `"0"`.
-- s-nomp has no regtest mode, so it runs with the testnet coin file. Regtest uses testnet address encoding (`tm...`).
-- `zakura-regtest.toml` activates NU5 and NU6 at height 1, so regtest uses the same header commitment that s-nomp writes.
 
 Stop the stack:
 
 ```bash
 sudo docker compose down
 ```
-
-## Umbrel package
-
-The package is a draft. It has not been installed on an Umbrel.
-
-It is laid out as an Umbrel community app store: `umbrel-app-store.yml` at the root, and the app folder `karpuz-zokor/` with the app manifest, compose file, `exports.sh`, and hooks. The intended flow, once the package is installable, is:
-
-1. Add the repository as a community app store in Umbrel, then install Zokor.
-2. Open the dashboard and save a transparent mainnet payout address on the Setup tab.
-3. Wait for the node to finish its first sync.
-4. Point miners at the Umbrel on port 45333, or 45334 for small miners, using the payout address as the username.
-
-This cannot work from a store yet, for two reasons:
-
-- The s-nomp image is referenced as the local tag `umbrel-zcash-s-nomp:749658d`. Umbrel cannot pull that name. The planned published name and digest pinning are described in `karpuz-zokor/README.md`. Nothing has been published.
-- The repository is private, and the store icon and gallery URLs in `umbrel-app.yml` point at the `main` branch, which does not contain the `karpuz-zokor` folder yet. `ui-zokor` has not been merged into `main`.
-
-The package containers have been started directly with `docker run` on the development box, which is recorded in `karpuz-zokor/README.md`. That was not an Umbrel install.
 
 ## Configuration and payout address
 
@@ -193,18 +162,6 @@ For the local regtest stack, the payout address comes from `MINER_ADDRESS` in `l
 
 Node status comes from the Zakura RPC. Pool and worker statistics come from Redis. When a source cannot be read, the dashboard shows an empty state instead of numbers. Worker names are shown without the payout address part.
 
-To try the dashboard on a development machine against the local regtest stack, run the portal on the host and point it at the stack's containers:
-
-```bash
-Z=$(sudo docker inspect umbrel-zcash-regtest-zakura-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
-R=$(sudo docker inspect umbrel-zcash-regtest-redis-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
-mkdir -p /tmp/zokor-portal-data
-cd karpuz-zokor/portal
-DATA_DIR=/tmp/zokor-portal-data ZAKURA_RPC_URL=http://$Z:18232 REDIS_HOST=$R PORT=18080 python3 server.py
-```
-
-Then open `http://127.0.0.1:18080/`. The Setup tab accepts mainnet `t1` or `t3` addresses only, so use a synthetic address for this, never a real wallet. The Stratum ports shown are the Umbrel ports 45333 and 45334, not the local stack's 3333 and 3334.
-
 ## Testing
 
 Package checks:
@@ -214,50 +171,25 @@ bash scripts/verify-package.sh
 python3 -m unittest discover -s karpuz-zokor/portal/tests -v
 ```
 
-`scripts/verify-package.sh` checks the store and app manifests, the compose file, shell syntax, that the packaged s-nomp entrypoint matches the local one, scans the package for addresses, keys, and emojis, checks the dashboard files, icon, and gallery, runs the portal address tests, and tests the pre-start hook. It needs Docker Compose for `docker compose config`.
-
-### Test run on Dec 28, 2026
-
-Run on the development box, amd64, Docker 26.1.5, Compose 2.26.1. The local stack used the published Zakura regtest example address as the payout address.
-
-| Check | Result |
-|-------|--------|
-| `bash scripts/verify-package.sh` | Passed, including all 7 portal address tests. |
-| `sudo docker compose up -d --build` in `local/`, fresh chain | Passed. Zakura healthy, Redis answered `PONG`, s-nomp logged `Stratum Pool Server Started`, and the s-nomp web page on 8080 answered HTTP 200. |
-| `getblocktemplate` | Passed. Template for height 1, bits `200f0f0f`. |
-| Stratum on 3333 and 3334 | Passed. Subscribe, `mining.set_target`, `mining.notify`, and authorize (`result=true`) on both ports. |
-| Malformed share (`--mode bad`) | Rejected, as expected: `Incorrect size of solution (2), expected 2694`. |
-| Solved shares (`--mode solve`) on 3334 | Accepted (`result=true`). `getblockcount` went from 0 to 1, then to 2. s-nomp logged `Submitted Block using submitblock successfully`, and Zakura logged `mined block accepted` for heights 1 and 2. |
-| `sudo docker compose restart s-nomp` | Passed. The container stayed up, logged that the regtest share check and the sync progress guard were already applied, and the next solved share was accepted and produced height 3. |
-| Redis statistics | `zcash_testnet:stats` held valid shares, invalid shares, and valid blocks, and `zcash_testnet:blocksPending` listed the found blocks. |
-| Dashboard against the live regtest stack | Before an address was saved, the dashboard showed "Set your payout address to start". `POST /api/payout` rejected an empty address, a testnet address, a bad checksum, a Unified Address, a Sapling address, a pool username, invalid JSON, and an oversized body, and saved a synthetic `t1` address. After saving, `/api/status` reported the node synced at the regtest height, with pool shares and blocks found. All four tabs rendered on desktop (1440 px) and mobile (390 px) with no JavaScript errors. |
-
-Issues found in that run, not fixed yet:
-
-- `POST /api/payout` does not check the request origin or content type. A POST with `Content-Type: text/plain` and an `Origin` header from another site changed the saved payout address. A page on another site could try the same against a dashboard the browser can reach.
-- On a 390 px wide mobile viewport, the Overview tab is wider than the screen, and text on the right edge is cut off.
-- On regtest, the node details show an "Estimated tip" of about 6.69 million, which is not meaningful for a regtest chain.
-
-Not tested: installation on an Umbrel, mainnet or testnet mining with a real Equihash miner, and arm64 runtime with a real node.
+`scripts/verify-package.sh` checks the store and app manifests, the compose file, shell syntax, that the packaged s-nomp entrypoint matches the local one, scans the package for addresses, keys, and emojis, checks the dashboard files, icon, and gallery, runs the portal unit tests (address validation, CSRF protection, regtest node status, and hashrate stats correction), and tests the `hooks/pre-start` hook including multi-store selection. It needs Docker Compose for `docker compose config`.
 
 ## Known limitations
 
-- **Zakura 1.11.0 end of support.** The Zakura v1.11.0 release notes say it is supported on mainnet until block 3,752,904, around January 4, 2027. The package pins 1.11.0. It needs to move to a release that extends mainnet support before then.
-- **Mainnet sync.** On the development box, a mainnet Zakura container logged DNS timeouts for its seed peers and stayed at height 0 with no peers. Mainnet sync has not been demonstrated. The s-nomp entrypoint includes a guard so the pool waits instead of crashing while the node is unsynced and has no peers.
+- **Zakura 1.11.0 end of support.** The Zakura v1.11.0 release notes state that mainnet support ends at block 3,752,904 (around January 4-5, 2027). No newer Zakura release is available yet. Zokor will need a manifest/compose update as soon as a newer Zakura release ships.
+- **No mainnet block found yet.** Mainnet sync, Stratum connections, share acceptance, and dashboard hashrate reporting have been tested on umbrelOS 2.0 (x86_64) with a real Equihash miner, and full block submission has been verified on regtest, but a mainnet block has not yet been found with Zokor.
+- **ARM64 runtime not yet tested on hardware.** The s-nomp image builds for both `linux/amd64` and `linux/arm64`, and Zakura 1.11.0 is multi-arch, but live Umbrel testing so far has been on x86_64.
 - **Node 10 pool runtime.** s-nomp is built with Node 10.24.1, because its native Equihash module does not work with newer Node versions. Node 10 is past end of life.
 - **Redis has no volume.** Pool statistics are lost when the Redis container is removed.
 - **Transparent payouts only.** Only `t1` and `t3` payout addresses are accepted.
-- **Not installable yet.** The s-nomp image is not published, and the package has not been installed on an Umbrel.
-- **Regtest only so far.** Share acceptance and block production have been shown on regtest with a test client, not with a real miner on testnet or mainnet.
+- **Mobile layout polish.** On narrow (390 px) viewports, the Overview tab still has minor horizontal overflow.
 
 ## Security notes
 
 - Never commit wallet addresses, pool user strings, private keys, seeds, viewing keys, or other wallet secrets. `local/.env` is ignored by git.
 - The payout address is chosen by the operator in the dashboard. Nothing in the package sets one.
-- The dashboard and the payout API have no authentication of their own in the code. Access control depends on how Umbrel serves the app, which has not been tested on an Umbrel.
-- The payout API does not check the request origin. See the issues listed under Testing.
-- Zakura RPC has cookie authentication off and is not published on the host. It is reachable on the app's internal network.
-- The local stack binds RPC, Stratum, and the pool page to 127.0.0.1.
+- `POST /api/payout` requires `Content-Type: application/json`, the custom header `X-Zokor-Request: 1` (forcing a CORS preflight on cross-origin browser requests), and rejects cross-site `Sec-Fetch-Site` values and `Origin: null`.
+- Access control to the dashboard itself relies on Umbrel's app gateway authentication.
+- Zakura RPC has cookie authentication off and is not published on the host. It is reachable only on the app's internal `mining` network.
 - `REGTEST_SHARE_CHECK` relaxes share checks and must never be enabled outside local regtest. The Umbrel package sets it to `"0"`.
 - Solo mining pays the coinbase directly to the payout address. Use an address from a wallet you control.
 
@@ -271,7 +203,7 @@ The bundled Outfit and IBM Plex Mono fonts are under the SIL Open Font License 1
 
 ## Status
 
-- Local regtest stack: working. Template, Stratum, share acceptance, and block production were confirmed again on Dec 28, 2026.
-- Umbrel package: draft on branch `ui-zokor`. Not merged into `main`. Not installed on an Umbrel.
-- s-nomp image: built locally for amd64 and arm64, not published.
-- Dashboard: works locally against the regtest stack, with the issues listed under Testing.
+- **Umbrel package:** version 0.2.0. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet; no mainnet block found yet.
+- **Local regtest stack:** working (template, Stratum, share acceptance, and block production verified).
+- **Pool image:** built from `local/s-nomp/Dockerfile` for `linux/amd64` and `linux/arm64` as `ghcr.io/karpuzmining/zokor-s-nomp:749658d` (see `karpuz-zokor/README.md`).
+- **Zakura node:** pinned to `zakuracore/zakura:1.11.0` (mainnet support ends at block 3,752,904, around January 4-5, 2027).

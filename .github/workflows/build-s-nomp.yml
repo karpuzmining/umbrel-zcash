@@ -1,0 +1,50 @@
+name: Build and push zokor-s-nomp
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push multi-arch image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: local/s-nomp
+          file: local/s-nomp/Dockerfile
+          build-contexts: |
+            s-nomp-src=https://github.com/valargroup/s-nomp.git#749658d21f30a96358f202eba4e01dd752a11f02
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/karpuzmining/zokor-s-nomp:749658d
+
+      - name: Print index digest
+        run: |
+          echo "INDEX_DIGEST=${{ steps.push.outputs.digest }}"
+          echo "PIN=ghcr.io/karpuzmining/zokor-s-nomp:749658d@${{ steps.push.outputs.digest }}"
+          {
+            echo "## zokor-s-nomp multi-arch image"
+            echo ""
+            echo "\`ghcr.io/karpuzmining/zokor-s-nomp:749658d@${{ steps.push.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

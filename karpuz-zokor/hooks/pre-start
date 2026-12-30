@@ -12,8 +12,44 @@ APP_DATA_DIR="${APP_DATA_DIR:-$(CDPATH= cd -- "${hook_dir}/.." && pwd)}"
 
 mkdir -p "${APP_DATA_DIR}/data/zakura" 2>/dev/null || true
 
+has_required() {
+  [ -f "$1/portal/server.py" ] &&   [ -f "$1/scripts/run-zakura.sh" ] &&   [ -f "$1/scripts/run-s-nomp.sh" ] &&   [ -f "$1/scripts/s-nomp-entrypoint.sh" ]
+}
+
+manifest_version() {
+  [ -f "$1/umbrel-app.yml" ] || return 0
+  awk '
+    /^version:[[:space:]]*/ {
+      sub(/^version:[[:space:]]*/, "")
+      gsub(/["]/, ""); gsub(/\047/, "")
+      sub(/[[:space:]]*#.*/, "")
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+      print
+      exit
+    }
+  ' "$1/umbrel-app.yml" 2>/dev/null || true
+}
+
+# Returns 0 if version $1 is strictly greater than version $2 (numeric dot-separated).
+ver_gt() {
+  awk -v a="$1" -v b="$2" '
+    BEGIN {
+      na = split(a, pa, /[^0-9]+/)
+      nb = split(b, pb, /[^0-9]+/)
+      n = (na > nb ? na : nb)
+      for (i = 1; i <= n; i++) {
+        va = (i <= na && pa[i] != "") ? pa[i] + 0 : 0
+        vb = (i <= nb && pb[i] != "") ? pb[i] + 0 : 0
+        if (va > vb) exit 0
+        if (va < vb) exit 1
+      }
+      exit 1
+    }
+  '
+}
+
 src=""
-if [ -n "${SCRIPT_APP_REPO_DIR:-}" ] && [ -f "${SCRIPT_APP_REPO_DIR}/portal/server.py" ]; then
+if [ -n "${SCRIPT_APP_REPO_DIR:-}" ] && has_required "${SCRIPT_APP_REPO_DIR}"; then
   src="${SCRIPT_APP_REPO_DIR}"
 fi
 
@@ -22,16 +58,43 @@ if [ -z "${src}" ]; then
   if [ -z "${root}" ]; then
     root=$(CDPATH= cd -- "${hook_dir}/../../" && pwd)
   fi
+  want_ver=$(manifest_version "${APP_DATA_DIR}")
+  best=""
+  best_match=0
+  best_ver=""
   if [ -d "${root}/app-stores" ]; then
     for dir in "${root}"/app-stores/*/karpuz-zokor; do
-      if [ -f "${dir}/portal/server.py" ]; then
-        src="${dir}"
+      has_required "${dir}" || continue
+      v=$(manifest_version "${dir}")
+      match=0
+      if [ -n "${want_ver}" ] && [ "${v}" = "${want_ver}" ]; then
+        match=1
+      fi
+      pick=0
+      if [ -z "${best}" ]; then
+        pick=1
+      elif [ "${match}" -gt "${best_match}" ]; then
+        pick=1
+      elif [ "${match}" -eq "${best_match}" ]; then
+        if [ -n "${v}" ] && [ -z "${best_ver}" ]; then
+          pick=1
+        elif [ -n "${v}" ] && [ -n "${best_ver}" ] && ver_gt "${v}" "${best_ver}"; then
+          pick=1
+        elif [ "${v}" = "${best_ver}" ] && [ "${dir}/portal/server.py" -nt "${best}/portal/server.py" ]; then
+          pick=1
+        fi
+      fi
+      if [ "${pick}" -eq 1 ]; then
+        best="${dir}"
+        best_match="${match}"
+        best_ver="${v}"
       fi
     done
   fi
+  src="${best}"
 fi
 
-if [ -z "${src}" ] || [ ! -f "${src}/portal/server.py" ] || [ ! -f "${src}/scripts/run-zakura.sh" ] || [ ! -f "${src}/scripts/run-s-nomp.sh" ] || [ ! -f "${src}/scripts/s-nomp-entrypoint.sh" ]; then
+if [ -z "${src}" ] || ! has_required "${src}"; then
   echo "Zokor pre-start: store checkout not found; leaving app-data files in place"
   exit 0
 fi

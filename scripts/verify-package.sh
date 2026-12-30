@@ -19,14 +19,21 @@ if not apps:
     sys.exit("no app manifests found")
 for manifest in apps:
     folder = manifest.parent.name
-    if not folder.startswith(store_id + "-"):
-        sys.exit(f"{folder} does not start with {store_id}-")
+    if not (folder == store_id or folder.startswith(store_id + "-")):
+        sys.exit(f"{folder} does not match or start with {store_id}-")
     app = yaml.safe_load(manifest.read_text())
     if app.get("id") != folder:
         sys.exit(f"{manifest}: id {app.get('id')!r} does not match folder {folder}")
     for key in ("manifestVersion", "name", "version", "port", "description"):
         if key not in app:
             sys.exit(f"{manifest}: missing {key}")
+    for key in ("website", "submission", "support"):
+        val = str(app.get(key) or "")
+        if "github.com/karpuzmining/zokor" not in val:
+            sys.exit(f"{manifest}: {key} should point at github.com/karpuzmining/zokor, got {val!r}")
+    icon = str(app.get("icon") or "")
+    if not icon.startswith("https://raw.githubusercontent.com/karpuzmining/zokor/main/"):
+        sys.exit(f"{manifest}: icon should point at raw.githubusercontent.com/karpuzmining/zokor/main/, got {icon!r}")
 print(f"store id {store_id} prefixes {len(apps)} app(s); manifests parse")
 PY
 
@@ -253,7 +260,26 @@ printf 'still-old\n' > "${APP_STALE}/portal/index.html"
 SCRIPT_APP_REPO_DIR="" UMBREL_ROOT="${STORE_ROOT}/missing" APP_DATA_DIR="${APP_STALE}" sh "${ROOT}/${APP}/hooks/pre-start"
 grep -q still-old "${APP_STALE}/portal/index.html"
 grep -q saved-address "${APP_STALE}/data/payout-address"
-rm -rf "${STORE_ROOT}" "${APP_STALE}" "${DIRECT}"
+# Multiple store checkouts: prefer matching installed version, else newest version.
+MULTI_ROOT="$(mktemp -d)"
+mkdir -p \
+  "${MULTI_ROOT}/app-stores/a-newer/${APP}/portal" \
+  "${MULTI_ROOT}/app-stores/a-newer/${APP}/scripts" \
+  "${MULTI_ROOT}/app-stores/z-stale/${APP}/portal" \
+  "${MULTI_ROOT}/app-stores/z-stale/${APP}/scripts"
+printf 'version: "0.2.0"\n' > "${MULTI_ROOT}/app-stores/a-newer/${APP}/umbrel-app.yml"
+printf 'from-newer\n' > "${MULTI_ROOT}/app-stores/a-newer/${APP}/portal/server.py"
+for s in run-zakura.sh run-s-nomp.sh s-nomp-entrypoint.sh; do printf 'from-newer\n' > "${MULTI_ROOT}/app-stores/a-newer/${APP}/scripts/${s}"; done
+printf 'version: "0.1.0"\n' > "${MULTI_ROOT}/app-stores/z-stale/${APP}/umbrel-app.yml"
+printf 'from-stale\n' > "${MULTI_ROOT}/app-stores/z-stale/${APP}/portal/server.py"
+for s in run-zakura.sh run-s-nomp.sh s-nomp-entrypoint.sh; do printf 'from-stale\n' > "${MULTI_ROOT}/app-stores/z-stale/${APP}/scripts/${s}"; done
+rm -f "${APP_STALE}/umbrel-app.yml"
+SCRIPT_APP_REPO_DIR="" UMBREL_ROOT="${MULTI_ROOT}" APP_DATA_DIR="${APP_STALE}" sh "${ROOT}/${APP}/hooks/pre-start"
+grep -q from-newer "${APP_STALE}/portal/server.py"
+printf 'version: "0.1.0"\n' > "${APP_STALE}/umbrel-app.yml"
+SCRIPT_APP_REPO_DIR="" UMBREL_ROOT="${MULTI_ROOT}" APP_DATA_DIR="${APP_STALE}" sh "${ROOT}/${APP}/hooks/pre-start"
+grep -q from-stale "${APP_STALE}/portal/server.py"
+rm -rf "${STORE_ROOT}" "${APP_STALE}" "${DIRECT}" "${MULTI_ROOT}"
 echo "pre-start: ok"
 
 echo "All package checks passed. Nothing here installs or tests the app on an Umbrel."
