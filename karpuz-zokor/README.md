@@ -12,8 +12,8 @@ Overview of the project, setup, testing, and license: see the [root README](../R
 | `exports.sh` | Exports the stratum and peer ports. |
 | `hooks/pre-start` | Copies `portal/` and `scripts/` from the updated store checkout into the app data directory before start, because Umbrel updates do not copy those directories. Leaves `data/` alone. |
 | `portal/server.py` | Dashboard server and status API. The operator enters the payout address here. Node status comes from the Zakura RPC, and pool and worker stats from Redis. |
-| `portal/static/` | Dashboard pages: `index.html`, `app.css`, `app.js`, `mark.svg`, and the bundled Outfit and IBM Plex Mono fonts (SIL OFL 1.1, see `OFL.txt`). |
-| `icon.svg`, `icon.png`, `gallery/` | Store icon and dashboard screenshots. The screenshots use example data and a synthetic payout address, not a real wallet. |
+| `portal/static/` | Dashboard pages: `index.html`, `app.css`, `app.js`, `mark.svg`, and the bundled Outfit and IBM Plex Mono fonts (SIL OFL 1.1, see `OFL.txt`). The dashboard uses a charcoal background, the logo cream for text, and the cyan of the logo eye as the accent. `mark.svg` is the favicon and the header mark. |
+| `icon.svg`, `icon.png`, `gallery/` | Store icon and dashboard screenshots. `icon.png` is 512x512. The icon is Ryan's zokor logo with its black background replaced by dark charcoal `#1f2124`; the black linework of the artwork is kept. The screenshots use example data and a synthetic payout address, not a real wallet. |
 | `scripts/run-zakura.sh` | Starts Zakura only after a payout address is saved, and restarts it when the address changes. |
 | `scripts/run-s-nomp.sh` | Same for s-nomp. |
 | `scripts/s-nomp-entrypoint.sh` | Copy of `local/s-nomp-entrypoint.sh`. `scripts/verify-package.sh` checks that the two match. |

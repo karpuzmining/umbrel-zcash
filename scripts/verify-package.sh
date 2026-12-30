@@ -191,8 +191,8 @@ def png_size(path):
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         sys.exit(f"{path} is not a PNG")
     return struct.unpack(">II", data[16:24])
-if png_size(app / "icon.png") != (256, 256):
-    sys.exit("icon.png must be 256x256")
+if png_size(app / "icon.png") != (512, 512):
+    sys.exit("icon.png must be 512x512")
 gallery = sorted((app / "gallery").glob("*.png"))
 if len(gallery) < 3:
     sys.exit("gallery needs at least 3 screenshots")
@@ -200,7 +200,20 @@ for g in gallery:
     w, h = png_size(g)
     if w != 1440:
         sys.exit(f"{g} is {w}px wide; gallery screenshots are 1440px wide")
-print(f"dashboard files present; icon 256x256; {len(gallery)} gallery screenshots 1440px wide")
+# The rebrand replaced the navy and purple palette. Fail if any of it comes back.
+old_colors = ("#d86aec", "#070b14", "#0a1120", "#0a1220", "#0d1526", "#121c31", "#1d2a42", "#31436a", "#080e1a")
+for rel in ("portal/static/app.css", "portal/static/app.js", "portal/static/index.html",
+            "portal/static/mark.svg", "icon.svg"):
+    text = (app / rel).read_text().lower()
+    for color in old_colors:
+        if color in text:
+            sys.exit(f"{rel} still uses the old color {color}")
+for rel in ("portal/static/mark.svg", "icon.svg"):
+    if 'fill="#1f2124"' not in (app / rel).read_text():
+        sys.exit(f"{rel} does not use the charcoal background #1f2124")
+if "mark.svg" not in (app / "portal/static/index.html").read_text():
+    sys.exit("index.html does not reference mark.svg")
+print(f"dashboard files present; icon 512x512; {len(gallery)} gallery screenshots 1440px wide; old palette absent")
 PY
 
 echo "== portal address tests =="

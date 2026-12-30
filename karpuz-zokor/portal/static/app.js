@@ -4,6 +4,8 @@
   var TABS = ["overview", "miners", "connect", "setup"];
   var state = null;
   var addressDirty = false;
+  var offline = false;
+  var chartCtx = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -167,10 +169,25 @@
       return;
     }
     var w = box.clientWidth || 640, h = box.clientHeight || 230;
-    var padL = 84, padR = 10, padT = 12, padB = 26;
+    var padR = 10, padT = 12, padB = 26;
     var max = 0;
     pts.forEach(function (p) { if (p.hashrate > max) max = p.hashrate; });
     var top = max > 0 ? max * 1.15 : 1;
+    // Size the left gutter to the widest y-axis label so nothing is clipped.
+    var labels = [];
+    for (var k = 0; k <= 3; k++) {
+      var lv = fmtHash(top * k / 3);
+      labels.push(max > 0 ? (lv.value + " " + lv.unit) : "0");
+    }
+    var ctx = chartCtx || (chartCtx = document.createElement("canvas").getContext("2d"));
+    var widest = 0;
+    if (ctx) {
+      ctx.font = "11px 'Plex Mono', ui-monospace, monospace";
+      labels.forEach(function (t) { widest = Math.max(widest, ctx.measureText(t).width); });
+    }
+    if (!widest) widest = Math.max.apply(null, labels.map(function (t) { return t.length; })) * 7;
+    var narrow = w < 420;
+    var padL = Math.ceil(widest) + (narrow ? 12 : 18);
     var t0 = pts[0].time, t1 = pts[pts.length - 1].time;
     var span = Math.max(1, t1 - t0);
     function x(t) { return padL + (t - t0) / span * (w - padL - padR); }
@@ -187,33 +204,40 @@
       return n;
     }
     var defs = document.createElementNS(ns, "defs");
-    defs.innerHTML = '<linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d86aec" stop-opacity="0.28"/><stop offset="1" stop-color="#d86aec" stop-opacity="0"/></linearGradient>';
+    defs.innerHTML = '<linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27e5f7" stop-opacity="0.28"/><stop offset="1" stop-color="#27e5f7" stop-opacity="0"/></linearGradient>';
     svg.appendChild(defs);
     for (var i = 0; i <= 3; i++) {
       var v = top * i / 3;
       var yy = y(v);
-      add("line", { x1: padL, x2: w - padR, y1: yy, y2: yy, stroke: "#1c2942", "stroke-width": 1 });
+      add("line", { x1: padL, x2: w - padR, y1: yy, y2: yy, stroke: "#34383d", "stroke-width": 1 });
       var lab = fmtHash(v);
-      add("text", { x: padL - 8, y: yy + 4, fill: "#6b7796", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" },
-        max > 0 ? (lab.value + " " + lab.unit) : "0");
+      add("text", { x: padL - (narrow ? 6 : 10), y: yy + 4, fill: "#948f85", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" },
+        labels[i]);
     }
     var d = pts.map(function (p, i) { return (i ? "L" : "M") + x(p.time).toFixed(1) + " " + y(p.hashrate).toFixed(1); }).join(" ");
     add("path", { d: d + " L" + x(t1).toFixed(1) + " " + y(0).toFixed(1) + " L" + x(t0).toFixed(1) + " " + y(0).toFixed(1) + " Z", fill: "url(#fill)" });
-    add("path", { d: d, fill: "none", stroke: "#d86aec", "stroke-width": 2, "stroke-linejoin": "round" });
+    add("path", { d: d, fill: "none", stroke: "#27e5f7", "stroke-width": 2, "stroke-linejoin": "round" });
     var last = pts[pts.length - 1];
-    add("circle", { cx: x(last.time), cy: y(last.hashrate), r: 4, fill: "#eab3fc", stroke: "#d86aec", "stroke-width": 2 });
-    add("text", { x: padL, y: h - 6, fill: "#6b7796", "font-size": 11, "font-family": "Plex Mono, monospace" }, fmtTime(t0));
-    add("text", { x: w - padR, y: h - 6, fill: "#6b7796", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" }, fmtTime(t1));
+    add("circle", { cx: x(last.time), cy: y(last.hashrate), r: 4, fill: "#a6f4fb", stroke: "#27e5f7", "stroke-width": 2 });
+    add("text", { x: padL, y: h - 6, fill: "#948f85", "font-size": 11, "font-family": "Plex Mono, monospace" }, fmtTime(t0));
+    add("text", { x: w - padR, y: h - 6, fill: "#948f85", "font-size": 11, "text-anchor": "end", "font-family": "Plex Mono, monospace" }, fmtTime(t1));
     box.appendChild(svg);
     var mins = Math.round(span / 60);
     $("chart-meta").textContent = "Last " + (mins >= 1 ? mins + " min" : span + " s");
+  }
+
+  function scrollWrap(table) {
+    var wrap = el("div", "table-scroll");
+    wrap.appendChild(table);
+    return wrap;
   }
 
   function blocksTable(blocks) {
     var table = el("table");
     var thead = el("thead");
     var hr = el("tr");
-    [["Height", "num"], ["Block", ""], ["Worker", ""], ["Found", "num"]].forEach(function (c) { hr.appendChild(el("th", c[1], c[0])); });
+    var blockCols = [["Height", "num"], ["Block", ""], ["Worker", ""], ["Found", "num"]];
+    blockCols.forEach(function (c) { hr.appendChild(el("th", c[1], c[0])); });
     thead.appendChild(hr);
     table.appendChild(thead);
     var tb = el("tbody");
@@ -221,8 +245,9 @@
       var tr = el("tr");
       tr.appendChild(el("td", "num", fmtInt(b.height)));
       tr.appendChild(el("td", "mono hash-short", b.hash ? b.hash.slice(0, 10) + "..." + b.hash.slice(-6) : ""));
-      tr.appendChild(el("td", "", b.worker));
+      tr.appendChild(el("td", "", String(b.worker || "").replace(/\./g, ".\u200b")));
       tr.appendChild(el("td", "num", fmtTime(b.time)));
+      Array.prototype.forEach.call(tr.children, function (td, i) { td.setAttribute("data-label", blockCols[i][0]); });
       tb.appendChild(tr);
     });
     table.appendChild(tb);
@@ -233,18 +258,20 @@
     var table = el("table");
     var thead = el("thead");
     var hr = el("tr");
-    [["Worker", ""], ["Hashrate", "num"], ["Shares", "num"], ["Rejected", "num"], ["Difficulty", "num"]].forEach(function (c) { hr.appendChild(el("th", c[1], c[0])); });
+    var workerCols = [["Worker", ""], ["Hashrate", "num"], ["Shares", "num"], ["Rejected", "num"], ["Difficulty", "num"]];
+    workerCols.forEach(function (c) { hr.appendChild(el("th", c[1], c[0])); });
     thead.appendChild(hr);
     table.appendChild(thead);
     var tb = el("tbody");
     workers.forEach(function (wk) {
       var tr = el("tr");
-      tr.appendChild(el("td", "", wk.name));
+      tr.appendChild(el("td", "", String(wk.name || "").replace(/\./g, ".\u200b")));
       var hs = fmtHash(wk.hashrate);
       tr.appendChild(el("td", "num", hs ? hs.value + " " + hs.unit : "\u2014"));
       tr.appendChild(el("td", "num", fmtShares(wk.shares)));
       tr.appendChild(el("td", "num", fmtShares(wk.invalid_shares)));
       tr.appendChild(el("td", "num", wk.difficulty === null || wk.difficulty < 0 ? "\u2014" : String(wk.difficulty)));
+      Array.prototype.forEach.call(tr.children, function (td, i) { td.setAttribute("data-label", workerCols[i][0]); });
       tb.appendChild(tr);
     });
     table.appendChild(tb);
@@ -273,9 +300,16 @@
     else if (pool.available) setPill("pill-pool", "Pool reporting", "ok");
     else setPill("pill-pool", "Pool no stats", "");
 
-    // Hero
+    // Hero. When the pool reports a hashrate, the hero leads with it and the
+    // node status moves to the line below. Otherwise the status is the heading.
     var hero = $("hero-title"), text = $("hero-text"), actions = $("hero-actions");
+    var figure = $("hero-figure"), side = $("hero-side");
     actions.textContent = "";
+    figure.hidden = true;
+    side.hidden = true;
+    side.textContent = "";
+    $("hero-kicker").textContent = "Overview";
+    hero.classList.remove("hero-status");
     if (!s.configured) {
       hero.textContent = "Set your payout address to start";
       text.textContent = "Zokor runs a Zakura Zcash node and a solo pool. Both wait until you save a transparent t1 or t3 address. Blocks found by your miners pay that address directly.";
@@ -297,6 +331,30 @@
       var c = el("button", "btn ghost", "Connection details");
       c.type = "button"; c.setAttribute("data-tab", "connect");
       actions.appendChild(c);
+    }
+
+    var heroHash = pool.available ? fmtHash(pool.hashrate) : null;
+    if (heroHash) {
+      $("hero-kicker").textContent = "Pool hashrate";
+      $("hero-figure-value").textContent = heroHash.value;
+      $("hero-figure-unit").textContent = heroHash.unit;
+      figure.hidden = false;
+      var status = hero.textContent;
+      hero.classList.add("hero-status");
+      hero.textContent = "";
+      hero.appendChild(el("span", "status-dot" + (node.synced ? " ok" : ""), ""));
+      hero.appendChild(document.createTextNode(status));
+      var facts = [];
+      if (pool.workers_online !== null && pool.workers_online !== undefined) facts.push(["Workers online", fmtInt(pool.workers_online)]);
+      if (pool.blocks_found !== null && pool.blocks_found !== undefined) facts.push(["Blocks found", fmtInt(pool.blocks_found)]);
+      if (node.reachable && node.blocks !== null && node.blocks !== undefined) facts.push(["Node height", fmtInt(node.blocks)]);
+      facts.forEach(function (f) {
+        var d = el("div", "hero-fact");
+        d.appendChild(el("dt", "", f[0]));
+        d.appendChild(el("dd", "", f[1]));
+        side.appendChild(d);
+      });
+      side.hidden = facts.length === 0;
     }
 
     // Tiles
@@ -377,7 +435,7 @@
     // Blocks
     var bb = $("ov-blocks");
     bb.textContent = "";
-    if (pool.available && pool.blocks && pool.blocks.length) bb.appendChild(blocksTable(pool.blocks));
+    if (pool.available && pool.blocks && pool.blocks.length) bb.appendChild(scrollWrap(blocksTable(pool.blocks)));
     else if (pool.available) bb.appendChild(emptyState("No blocks found yet", "Blocks your miners find are listed here with the height, worker, and time."));
     else bb.appendChild(emptyState("No block records yet", poolUnavailableText(pool)));
 
@@ -394,7 +452,7 @@
     }
     var wb = $("workers");
     wb.textContent = "";
-    if (pool.available && pool.workers && pool.workers.length) wb.appendChild(workersTable(pool.workers));
+    if (pool.available && pool.workers && pool.workers.length) wb.appendChild(scrollWrap(workersTable(pool.workers)));
     else if (pool.available) wb.appendChild(emptyState("No workers in the latest stats window", "Workers appear here after they submit shares. Check the Connect tab for the stratum settings."));
     else wb.appendChild(emptyState("Worker stats are not available", poolUnavailableText(pool)));
 
@@ -414,10 +472,22 @@
 
   function refresh() {
     return fetch("/api/status", { cache: "no-store" })
-      .then(function (r) { return r.json(); })
-      .then(render)
+      .then(function (r) {
+        if (!r.ok) throw new Error("status " + r.status);
+        return r.json();
+      })
+      .then(function (s) {
+        offline = false;
+        render(s);
+      })
       .catch(function () {
+        offline = true;
         setPill("pill-node", "Dashboard offline", "bad");
+        setPill("pill-pool", "Status unavailable", "bad");
+        if (!state) {
+          $("hero-title").textContent = "Cannot reach the dashboard service";
+          $("hero-text").textContent = "The page could not load status from the Zokor app. It retries every 15 seconds.";
+        }
       });
   }
 
