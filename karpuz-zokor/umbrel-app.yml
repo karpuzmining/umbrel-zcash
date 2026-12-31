@@ -5,7 +5,7 @@ tagline: A Zcash node and solo mining pool on your Umbrel
 category: Mining
 version: "0.2.0"
 port: 3827
-icon: https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/icon.png
+icon: https://raw.githubusercontent.com/karpuzmining/zokor/main/karpuz-zokor/icon.png
 description: >-
   Experimental software. Tested on umbrelOS 2.0 (x86_64) with a real Equihash
   miner on mainnet (shares accepted and pool hashrate reported); no mainnet
@@ -33,16 +33,16 @@ description: >-
   for a Zokor update once a newer Zakura release is available.
 
 developer: Karpuz Mining
-website: https://github.com/karpuzmining/umbrel-zcash
+website: https://github.com/karpuzmining/zokor
 submitter: Karpuz Mining
-submission: https://github.com/karpuzmining/umbrel-zcash
+submission: https://github.com/karpuzmining/zokor
 repo: https://github.com/zakura-core/zakura
-support: https://github.com/karpuzmining/umbrel-zcash
+support: https://github.com/karpuzmining/zokor
 gallery:
-  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/gallery/1.png
-  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/gallery/2.png
-  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/gallery/3.png
-  - https://raw.githubusercontent.com/karpuzmining/umbrel-zcash/main/karpuz-zokor/gallery/4.png
+  - https://raw.githubusercontent.com/karpuzmining/zokor/main/karpuz-zokor/gallery/1.png
+  - https://raw.githubusercontent.com/karpuzmining/zokor/main/karpuz-zokor/gallery/2.png
+  - https://raw.githubusercontent.com/karpuzmining/zokor/main/karpuz-zokor/gallery/3.png
+  - https://raw.githubusercontent.com/karpuzmining/zokor/main/karpuz-zokor/gallery/4.png
 path: ""
 defaultUsername: ""
 defaultPassword: ""
