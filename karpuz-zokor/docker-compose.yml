@@ -1,6 +1,6 @@
 version: "3.7"
 
-# Umbrel package draft for Zokor, the Zcash node and solo pool.
+# Umbrel package for Zokor, the Zcash node and solo pool.
 # Zakura node + Redis + Valargroup s-nomp, mainnet, solo only.
 #
 # The payout address is not set here. The operator enters it in the portal,
@@ -9,8 +9,8 @@ version: "3.7"
 #
 # Images:
 #   zakuracore/zakura:1.11.0 and redis:7-alpine are pinned by digest.
-#   umbrel-zcash-s-nomp:749658d is built locally from local/s-nomp and is not
-#   published. It builds locally for amd64 and arm64. Umbrel cannot pull it yet.
+#   ghcr.io/karpuzmining/zokor-s-nomp:749658d is published from local/s-nomp
+#   for amd64 and arm64 and is pinned by its multi-arch index digest.
 
 services:
   app_proxy:
@@ -99,7 +99,7 @@ services:
       - mining
 
   s-nomp:
-    image: umbrel-zcash-s-nomp:749658d
+    image: ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:d436292a8b567af01d06861825e09713b5f120eb75832f8bf108de861dda96ac
     restart: unless-stopped
     stop_grace_period: 30s
     entrypoint: ["/bin/bash", "/opt/umbrel/run-s-nomp.sh"]

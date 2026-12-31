@@ -51,6 +51,8 @@ if "mining" not in (s["portal"].get("networks") or []):
     sys.exit("portal must join the mining network to reach Zakura RPC and Redis")
 if str(s["s-nomp"]["environment"].get("REGTEST_SHARE_CHECK")) != "0":
     sys.exit("s-nomp must run with REGTEST_SHARE_CHECK=0")
+if s["s-nomp"].get("image") != "ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:d436292a8b567af01d06861825e09713b5f120eb75832f8bf108de861dda96ac":
+    sys.exit("s-nomp must use the published ghcr.io image pinned to its multi-arch index digest")
 if s["s-nomp"]["environment"].get("NETWORK") != "Mainnet":
     sys.exit("s-nomp must run on Mainnet")
 for name, svc in s.items():
@@ -61,7 +63,7 @@ for name, svc in s.items():
 published = [p for svc in s.values() for p in (svc.get("ports") or [])]
 if any("8232" in str(p) for p in published):
     sys.exit("RPC port must not be published")
-print("services, app_proxy target, mainnet share checks, no baked payout address, RPC not published")
+print("services, pinned s-nomp image, app_proxy target, mainnet share checks, no baked payout address, RPC not published")
 PY
 # umbreld removes app_proxy before docker compose up and runs the gateway itself,
 # so validate the file without that service.

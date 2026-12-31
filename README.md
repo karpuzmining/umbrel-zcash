@@ -207,5 +207,5 @@ The bundled Outfit and IBM Plex Mono fonts are under the SIL Open Font License 1
 
 - **Umbrel package:** version 0.2.0. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet; no mainnet block found yet.
 - **Local regtest stack:** working (template, Stratum, share acceptance, and block production verified).
-- **Pool image:** built from `local/s-nomp/Dockerfile` for `linux/amd64` and `linux/arm64` as `ghcr.io/karpuzmining/zokor-s-nomp:749658d` (see `karpuz-zokor/README.md`).
+- **Pool image:** published from `local/s-nomp/Dockerfile` for `linux/amd64` and `linux/arm64` as `ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:d436292a8b567af01d06861825e09713b5f120eb75832f8bf108de861dda96ac` (see `karpuz-zokor/README.md`).
 - **Zakura node:** pinned to `zakuracore/zakura:1.11.0` (mainnet support ends at block 3,752,904, around January 4-5, 2027).

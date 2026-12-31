@@ -44,17 +44,17 @@ RPC port 8232 is not published. It is reachable only on the app's internal `mini
 
 ## Images
 
-Published multi-arch target for the pool service:
+Published multi-arch image for the pool service:
 
 `ghcr.io/karpuzmining/zokor-s-nomp:749658d`
 
-Built from `local/s-nomp/Dockerfile` for `linux/amd64` and `linux/arm64`, with the Valargroup s-nomp source pinned at `749658d21f30a96358f202eba4e01dd752a11f02` (full GPL-2.0 source included in `/app` inside the image and build files in this repository). Pin `karpuz-zokor/docker-compose.yml` to the real multi-arch index digest returned when pushed:
+Built from `local/s-nomp/Dockerfile` for `linux/amd64` and `linux/arm64`, with the Valargroup s-nomp source pinned at `749658d21f30a96358f202eba4e01dd752a11f02` (full GPL-2.0 source included in `/app` inside the image and build files in this repository). `karpuz-zokor/docker-compose.yml` pins the multi-arch index digest:
 
 ```yaml
-image: ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:<index-digest>
+image: ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:d436292a8b567af01d06861825e09713b5f120eb75832f8bf108de861dda96ac
 ```
 
-Never write a local image ID or a placeholder digest into `docker-compose.yml`.
+To rebuild it, run the **Build and push zokor-s-nomp** workflow manually with `workflow_dispatch`, then update `karpuz-zokor/docker-compose.yml` to the real index digest it prints. Never write a local image ID or a placeholder digest into `docker-compose.yml`.
 
 Already pinned and public:
 

@@ -2,9 +2,6 @@ name: Build and push zokor-s-nomp
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "s-nomp-build-*"
 
 permissions:
   contents: read
