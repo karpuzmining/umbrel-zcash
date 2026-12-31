@@ -1,9 +1,5 @@
 # Zokor
 
-<p align="center">
-  <img src="docs/logo.png" alt="Zokor logo" width="128" height="128">
-</p>
-
 ![Zokor dashboard overview](docs/dashboard-overview.png)
 
 *Dashboard overview with the near-black, cream, and cyan design. The screenshot uses example data and a synthetic payout address, not a real wallet.*
