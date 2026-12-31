@@ -331,4 +331,201 @@ if (anchorCount === 1 && recorderCount === 0 && markerCount === 0) {
 }
 NODE
 
+# Worker totals recorder.
+#
+# s-nomp increments the pool's accepted and rejected share totals in
+# libs/shareProcessor.js. This adds a counter there, so each worker's totals
+# count the same shares, including block shares the node later rejects.
+# Totals are kept next to BEST_SHARE_FILE in worker-totals.json, with a
+# backup copy, and the portal reads them. They start when this recorder first
+# runs. Recording never changes share validation, and a recording error is
+# logged, not thrown.
+node <<'NODE'
+const fs = require("fs");
+const path = "/app/libs/shareProcessor.js";
+let src = fs.readFileSync(path, "utf8");
+
+const anchor = [
+    "    this.handleShare = function(isValidShare, isValidBlock, shareData) {",
+    "",
+    "        var redisCommands = [];",
+    ""
+].join("\n");
+
+const runtime = [
+    "function zokorRecordWorkerTotal(shareData, isValidShare, initializeOnly) {",
+    "    try {",
+    "        var bestFile = process.env.BEST_SHARE_FILE || '';",
+    "        if (!bestFile) return;",
+    "        var fsp = require('path');",
+    "        var fsx = require('fs');",
+    "        var file = fsp.join(fsp.dirname(bestFile), 'worker-totals.json');",
+    "        var backup = file + '.bak';",
+    "        var worker = '';",
+    "        if (!initializeOnly) {",
+    "            if (!shareData || !shareData.worker) return;",
+    "            worker = String(shareData.worker);",
+    "        }",
+    "        var lock = file + '.lock';",
+    "        var locked = false;",
+    "        for (var attempt = 0; attempt < 100 && !locked; attempt++) {",
+    "            try {",
+    "                fsx.mkdirSync(lock);",
+    "                locked = true;",
+    "            } catch (lockErr) {",
+    "                if (lockErr.code !== 'EEXIST') throw lockErr;",
+    "                try {",
+    "                    var age = Date.now() - fsx.statSync(lock).mtimeMs;",
+    "                    if (age > 30000 || age < -30000) fsx.rmdirSync(lock);",
+    "                } catch (staleErr) {}",
+    "                var until = Date.now() + 5;",
+    "                while (Date.now() < until) {}",
+    "            }",
+    "        }",
+    "        if (!locked) throw new Error('could not lock ' + lock);",
+    "",
+    "        function isObject(v) {",
+    "            return v !== null && typeof v === 'object' && !Array.isArray(v);",
+    "        }",
+    "        function isCount(v) {",
+    "            return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;",
+    "        }",
+    "        function readState(name) {",
+    "            var raw;",
+    "            try {",
+    "                raw = fsx.readFileSync(name, 'utf8');",
+    "            } catch (err) {",
+    "                // A temporary read error must not replace a file that may still be good.",
+    "                if (err.code === 'ENOENT') return {missing: true, state: null};",
+    "                throw err;",
+    "            }",
+    "            try {",
+    "                var d = JSON.parse(raw);",
+    "                if (!isObject(d) || d.version !== 1 || !isCount(d.since) || d.since <= 0 ||",
+    "                    d.since > 8640000000000 || !isObject(d.workers)) return {missing: false, state: null};",
+    "                var workers = {};",
+    "                var names = Object.keys(d.workers);",
+    "                for (var i = 0; i < names.length; i++) {",
+    "                    var item = d.workers[names[i]];",
+    "                    if (!isObject(item) || !isCount(item.valid) || !isCount(item.invalid)) {",
+    "                        return {missing: false, state: null};",
+    "                    }",
+    "                    Object.defineProperty(workers, names[i], {",
+    "                        value: {valid: item.valid, invalid: item.invalid},",
+    "                        enumerable: true, writable: true, configurable: true",
+    "                    });",
+    "                }",
+    "                return {missing: false, state: {version: 1, since: d.since, workers: workers}};",
+    "            } catch (parseErr) {",
+    "                return {missing: false, state: null};",
+    "            }",
+    "        }",
+    "        function writeState(name, state) {",
+    "            var tmp = name + '.tmp.' + process.pid;",
+    "            try {",
+    "                var fd = fsx.openSync(tmp, 'w', 0o644);",
+    "                try {",
+    "                    fsx.writeFileSync(fd, JSON.stringify(state));",
+    "                    fsx.fsyncSync(fd);",
+    "                } finally {",
+    "                    fsx.closeSync(fd);",
+    "                }",
+    "                fsx.renameSync(tmp, name);",
+    "            } finally {",
+    "                try { fsx.unlinkSync(tmp); } catch (cleanErr) {}",
+    "            }",
+    "        }",
+    "",
+    "        try {",
+    "            var current = readState(file);",
+    "            var state = current.state;",
+    "            var saved = null;",
+    "            var changed = false;",
+    "            if (state) {",
+    "                // The backup is read only when starting up, to avoid a second read per share.",
+    "                if (initializeOnly) saved = readState(backup);",
+    "            } else {",
+    "                saved = readState(backup);",
+    "                if (!current.missing) {",
+    "                    fsx.renameSync(file, file + '.corrupt');",
+    "                }",
+    "                if (saved.state) {",
+    "                    state = saved.state;",
+    "                    console.log('Worker totals recorder: restored ' + file + ' from its backup');",
+    "                } else {",
+    "                    state = {version: 1, since: Math.floor(Date.now() / 1000), workers: {}};",
+    "                    if (!current.missing) console.log('Worker totals recorder: unreadable file; starting new totals');",
+    "                }",
+    "                changed = true;",
+    "            }",
+    "            if (initializeOnly) {",
+    "                if (changed) writeState(file, state);",
+    "                if (!saved || !saved.state || JSON.stringify(saved.state) !== JSON.stringify(state)) {",
+    "                    writeState(backup, state);",
+    "                }",
+    "                return;",
+    "            }",
+    "            var counts = Object.prototype.hasOwnProperty.call(state.workers, worker) ? state.workers[worker] : null;",
+    "            if (!counts) {",
+    "                counts = {valid: 0, invalid: 0};",
+    "                Object.defineProperty(state.workers, worker, {",
+    "                    value: counts, enumerable: true, writable: true, configurable: true",
+    "                });",
+    "            }",
+    "            if (isValidShare) counts.valid += 1;",
+    "            else counts.invalid += 1;",
+    "            writeState(file, state);",
+    "            try {",
+    "                writeState(backup, state);",
+    "            } catch (backupErr) {",
+    "                console.log('Worker totals recorder: backup write failed: ' + backupErr.message);",
+    "            }",
+    "        } finally {",
+    "            try { fsx.rmdirSync(lock); } catch (unlockErr) {}",
+    "        }",
+    "    } catch (err) {",
+    "        console.log('Worker totals recorder: ' + (err && err.message ? err.message : err));",
+    "    }",
+    "}",
+    ""
+].join("\n");
+
+const recorder = [
+    "    // zokor worker totals recorder: changes no share decision",
+    "    this.handleShare = function(isValidShare, isValidBlock, shareData) {",
+    "        zokorRecordWorkerTotal(shareData, isValidShare, false);",
+    "",
+    "        var redisCommands = [];",
+    ""
+].join("\n");
+
+function functionIndent(text) {
+    return text.split("\n").map(function (line) { return line ? "    " + line : line; }).join("\n");
+}
+
+const patched = functionIndent(runtime) + recorder;
+
+function count(text, needle) {
+    return text.split(needle).length - 1;
+}
+
+const anchorCount = count(src, anchor);
+const recorderCount = count(src, patched);
+const markerCount = count(src, "zokor worker totals recorder");
+
+if (anchorCount === 1 && recorderCount === 0 && markerCount === 0) {
+    fs.writeFileSync(path, src.replace(anchor, function () { return patched; }));
+    console.log("Worker totals recorder applied" + (process.env.BEST_SHARE_FILE ? "" : " (BEST_SHARE_FILE not set, recording off)"));
+} else if (anchorCount === 0 && recorderCount === 1 && markerCount === 1) {
+    console.log("Worker totals recorder already applied from an earlier start");
+} else {
+    console.error("Worker totals recorder: expected share handler not found in " + path +
+        " (stock: " + anchorCount + ", patched: " + recorderCount + ")");
+    process.exit(1);
+}
+
+// Create the file before the first share so the dashboard can show when counting began.
+eval(runtime + "\nzokorRecordWorkerTotal(null, false, true);");
+NODE
+
 exec node init.js

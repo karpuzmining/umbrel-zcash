@@ -152,11 +152,13 @@ For the local regtest stack, the payout address comes from `MINER_ADDRESS` in `l
 | Tab | What it shows |
 |-----|---------------|
 | Overview | Node state, node height, sync progress, pool hashrate with a history chart, the best share, workers online, blocks found, node details (height, headers, estimated tip, verified progress, peers, difficulty, version), the Stratum URLs, and recent blocks found. |
-| Miners | Accepted shares, rejected shares, pool hashrate, and the workers in the latest stats window, with each worker's assigned difficulty and best share. |
+| Miners | Accepted shares, rejected shares, pool hashrate, and the workers in the latest stats window, with each worker's recent and total share counts, assigned difficulty and best share. |
 | Connect | Stratum URL, low difficulty Stratum URL, username (your payout address), username with an optional worker name, and password (`x`, not checked), each with a copy button, plus connection steps. |
 | Setup | Payout address form, the saved address, node and pool state, and notes on what happens after saving. |
 
 Best share is the highest difficulty that an accepted share actually reached, in the same units as the share difficulty (64 on the ASIC port). s-nomp computes this value for every share (shareDiff) but only stores the difficulty assigned to the miner. A small recorder added by scripts/s-nomp-entrypoint.sh listens for accepted shares and keeps the best value overall and per worker in data/best-share/best.json, so it survives restarts and updates. The portal reads that file and returns it as pool.best_share and workers[].best_share in /api/status. Before the first accepted share, the dashboard shows an empty state. Rejected shares are not counted.
+
+The worker table shows accepted and rejected shares for the five minutes before the latest pool stats. It also shows accepted and rejected totals for each worker. The same entrypoint script records these totals in data/best-share/worker-totals.json, with a backup copy, starting when the updated pool first runs. The dashboard shows that start date. The portal returns the counts as workers[].total_shares and workers[].total_invalid, and the start time as pool.worker_totals_since, in /api/status.
 
 Node status comes from the Zakura RPC. Pool and worker statistics come from Redis. When a source cannot be read, the dashboard shows an empty state instead of numbers. Worker names are shown without the payout address part.
 

@@ -759,3 +759,48 @@ input::placeholder { color: var(--faint); font-family: var(--sans); }
   .hero { grid-template-columns: auto minmax(0, 1fr) auto; }
   .hero-best { grid-column: 1 / -1; grid-row: auto; border-left: 0; border-top: 1px solid var(--line); padding: 14px 0 0; }
 }
+
+/* Worker table: recent counts and persistent totals. */
+@media (min-width: 641px) {
+  .workers-table th { white-space: normal; vertical-align: bottom; letter-spacing: 0.04em; line-height: 1.5; }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .workers-table th, .workers-table td { padding-left: 5px; padding-right: 5px; }
+}
+
+/* Keep recent and total counts paired on phones. */
+@media (max-width: 640px) {
+  .workers-table td:nth-child(2) { order: 1; }
+  .workers-table td:nth-child(7) { order: 2; }
+  .workers-table td:nth-child(3) { order: 3; }
+  .workers-table td:nth-child(4) { order: 4; }
+  .workers-table td:nth-child(5) { order: 5; }
+  .workers-table td:nth-child(6) { order: 6; }
+  .workers-table td:nth-child(8) { order: 7; }
+}
+
+@media (min-width: 641px) and (max-width: 900px) {
+
+  #workers .table-scroll { overflow: visible; }
+  #workers .workers-table, #workers .workers-table thead, #workers .workers-table tbody,
+  #workers .workers-table tr, #workers .workers-table td { display: block; width: 100%; min-width: 0; }
+  #workers .workers-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #workers .workers-table tbody tr {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 12px; padding: 14px 0; border-bottom: 1px solid var(--line);
+  }
+  #workers .workers-table tbody tr:last-child { border-bottom: 0; }
+  #workers .workers-table td { padding: 0; border: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+  #workers .workers-table td::before {
+    content: attr(data-label); display: block; margin-bottom: 2px;
+    font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint);
+  }
+  #workers .workers-table td:first-child { grid-column: 1 / -1; }
+  #workers .workers-table td:nth-child(2) { order: 1; }
+  #workers .workers-table td:nth-child(7) { order: 2; }
+  #workers .workers-table td:nth-child(8) { order: 3; grid-column: 3 / -1; }
+  #workers .workers-table td:nth-child(3) { order: 4; }
+  #workers .workers-table td:nth-child(4) { order: 5; }
+  #workers .workers-table td:nth-child(5) { order: 6; }
+  #workers .workers-table td:nth-child(6) { order: 7; }
+}

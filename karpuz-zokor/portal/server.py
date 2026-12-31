@@ -360,6 +360,38 @@ def load_best_shares():
     }
 
 
+WORKER_TOTALS_FILE = DATA_DIR / "best-share" / "worker-totals.json"
+
+
+def _count(value):
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 9007199254740991
+
+
+def load_worker_totals():
+    """Read persistent per-worker counts, falling back to the backup copy."""
+    for path in (WORKER_TOTALS_FILE, WORKER_TOTALS_FILE.with_name(WORKER_TOTALS_FILE.name + ".bak")):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or data.get("version") != 1:
+            continue
+        since = data.get("since")
+        workers = data.get("workers")
+        if not _count(since) or not 0 < since <= 8640000000000 or not isinstance(workers, dict):
+            continue
+        valid = True
+        clean = {}
+        for name, item in workers.items():
+            if not isinstance(item, dict) or not _count(item.get("valid")) or not _count(item.get("invalid")):
+                valid = False
+                break
+            clean[name] = {"valid": item["valid"], "invalid": item["invalid"]}
+        if valid:
+            return {"since": since, "workers": clean}
+    return None
+
+
 def pool_status(configured: bool) -> dict:
     best = load_best_shares()
     best_public = (
@@ -434,6 +466,7 @@ def pool_status(configured: bool) -> dict:
         counts = count_shares(entries, int(snapshot_time) - STATS_WINDOW, int(snapshot_time))
 
     best = load_best_shares()
+    worker_totals = load_worker_totals()
     workers = []
     for name, w in (pool.get("workers") or {}).items():
         full_name = str(w.get("name") or name)
@@ -451,7 +484,13 @@ def pool_status(configured: bool) -> dict:
             shares = _num(round(shares / difficulty, 3))
         best_workers = best["workers"] if best else {}
         worker_best = best_workers.get(full_name) or best_workers.get(str(name))
+        worker_total = None
+        if worker_totals is not None:
+            recorded = worker_totals["workers"]
+            worker_total = recorded.get(full_name, recorded.get(str(name), {"valid": 0, "invalid": 0}))
         workers.append({
+            "total_shares": worker_total["valid"] if worker_total is not None else None,
+            "total_invalid": worker_total["invalid"] if worker_total is not None else None,
             "best_share": worker_best["difficulty"] if worker_best else None,
             "name": _worker_label(full_name),
             "hashrate": _scaled(w.get("hashrate"), SNOMP_HASHRATE_FACTOR),
@@ -504,6 +543,7 @@ def pool_status(configured: bool) -> dict:
             if best else None
         ),
         "workers": workers,
+        "worker_totals_since": worker_totals["since"] if worker_totals is not None else None,
         "blocks": blocks[:10],
         "history": history,
     }

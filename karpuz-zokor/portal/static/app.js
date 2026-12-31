@@ -255,10 +255,10 @@
   }
 
   function workersTable(workers) {
-    var table = el("table");
+    var table = el("table", "workers-table");
     var thead = el("thead");
     var hr = el("tr");
-    var workerCols = [["Worker", ""], ["Hashrate", "num"], ["Shares", "num"], ["Rejected", "num"], ["Difficulty", "num"], ["Best share", "num"]];
+    var workerCols = [["Worker", ""], ["Hashrate", "num"], ["Shares (5 min)", "num"], ["Rejected (5 min)", "num"], ["Shares (total)", "num"], ["Rejected (total)", "num"], ["Difficulty", "num"], ["Best share", "num"]];
     workerCols.forEach(function (c) { hr.appendChild(el("th", c[1], c[0])); });
     thead.appendChild(hr);
     table.appendChild(thead);
@@ -270,6 +270,8 @@
       tr.appendChild(el("td", "num", hs ? hs.value + " " + hs.unit : "\u2014"));
       tr.appendChild(el("td", "num", fmtShares(wk.shares)));
       tr.appendChild(el("td", "num", fmtShares(wk.invalid_shares)));
+      tr.appendChild(el("td", "num", fmtShares(wk.total_shares)));
+      tr.appendChild(el("td", "num", fmtShares(wk.total_invalid)));
       tr.appendChild(el("td", "num", wk.difficulty === null || wk.difficulty < 0 ? "\u2014" : String(wk.difficulty)));
       tr.appendChild(el("td", "num", typeof wk.best_share === "number" ? fmtDifficulty(wk.best_share) : "\u2014"));
       Array.prototype.forEach.call(tr.children, function (td, i) { td.setAttribute("data-label", workerCols[i][0]); });
@@ -483,6 +485,14 @@
     if (pool.available && pool.workers && pool.workers.length) wb.appendChild(scrollWrap(workersTable(pool.workers)));
     else if (pool.available) wb.appendChild(emptyState("No workers in the latest stats window", "Workers appear here after they submit shares. Check the Connect tab for the stratum settings."));
     else wb.appendChild(emptyState("Worker stats are not available", poolUnavailableText(pool)));
+    var note = $("workers-note");
+    var recent = "Shares (5 min) and Rejected (5 min) count the five minutes before the latest pool stats.";
+    if (pool.available && pool.worker_totals_since) {
+      var since = new Date(pool.worker_totals_since * 1000).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+      note.textContent = recent + " Total columns count each worker's shares since " + since + ", when per-worker recording began. Earlier pool shares are included only in the pool totals above.";
+    } else {
+      note.textContent = recent + " Total shares and total rejected count each worker's shares from when per-worker recording began. Worker totals are not available yet.";
+    }
 
     // Setup
     $("setup-tag").textContent = s.configured ? "Saved" : "Not set";
