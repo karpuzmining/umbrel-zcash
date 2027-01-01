@@ -4,8 +4,9 @@ version: "3.7"
 # Zakura node + Redis + Valargroup s-nomp, mainnet, solo only.
 #
 # The payout address is not set here. The operator enters it in the portal,
-# which saves it to ${APP_DATA_DIR}/data/payout-address. The zakura and
-# s-nomp services wait for that file and restart when it changes.
+# which saves it to ${APP_DATA_DIR}/data/payout-address. Storage mode is saved
+# to ${APP_DATA_DIR}/data/storage-mode. The zakura and s-nomp services wait
+# for a valid address and restart when the address or storage mode changes.
 #
 # Images:
 #   zakuracore/zakura:1.11.0 and redis:7-alpine are pinned by digest.
@@ -71,6 +72,8 @@ services:
       ZAKURA_RPC__ENABLE_COOKIE_AUTH: "false"
       ZAKURA_HEALTH__LISTEN_ADDR: 0.0.0.0:8080
       ZAKURA_STATE__CACHE_DIR: /home/zebra/.cache/zakura
+      # Default archive. run-zakura.sh overrides this from /data/storage-mode.
+      ZAKURA_STATE__STORAGE_MODE: archive
     volumes:
       - ${APP_DATA_DIR}/scripts/run-zakura.sh:/opt/umbrel/run-zakura.sh:ro
       - ${APP_DATA_DIR}/data:/data

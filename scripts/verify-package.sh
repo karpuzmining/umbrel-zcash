@@ -202,11 +202,30 @@ def png_size(path):
     return struct.unpack(">II", data[16:24])
 if png_size(app / "icon.png") != (512, 512):
     sys.exit("icon.png must be 512x512")
-gallery = sorted((app / "gallery").glob("*.png"))
+gallery = sorted(list((app / "gallery").glob("*.png")) + list((app / "gallery").glob("*.jpg")))
 if len(gallery) < 3:
     sys.exit("gallery needs at least 3 screenshots")
+def jpeg_size(path):
+    data = path.read_bytes()
+    if data[:2] != b"\xff\xd8":
+        sys.exit(f"{path} is not a JPEG")
+    i = 2
+    while i < len(data) - 8:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker in (0xC0, 0xC1, 0xC2):
+            h, w = struct.unpack(">HH", data[i + 5:i + 9])
+            return w, h
+        if marker in (0xD8, 0xD9, 0x01) or 0xD0 <= marker <= 0xD7:
+            i += 2
+            continue
+        seglen = struct.unpack(">H", data[i + 2:i + 4])[0]
+        i += 2 + seglen
+    sys.exit(f"{path} has no JPEG size")
 for g in gallery:
-    w, h = png_size(g)
+    w, h = png_size(g) if g.suffix.lower() == ".png" else jpeg_size(g)
     if w != 1440:
         sys.exit(f"{g} is {w}px wide; gallery screenshots are 1440px wide")
 # The rebrand replaced the navy and purple palette. Fail if any of it comes back.
@@ -254,6 +273,7 @@ mkdir -p \
 printf 'old-ui\n' > "${APP_STALE}/portal/index.html"
 printf 'old-script\n' > "${APP_STALE}/scripts/run-zakura.sh"
 printf 'saved-address\n' > "${APP_STALE}/data/payout-address"
+printf 'pruned\n' > "${APP_STALE}/data/storage-mode"
 printf 'chain\n' > "${APP_STALE}/data/zakura/state"
 SRC="${STORE_ROOT}/app-stores/example/${APP}"
 printf 'from-store\n' > "${SRC}/portal/server.py"
@@ -265,6 +285,7 @@ grep -q from-store "${APP_STALE}/portal/server.py"
 test ! -f "${APP_STALE}/portal/index.html"
 grep -q from-store "${APP_STALE}/scripts/run-s-nomp.sh"
 grep -q saved-address "${APP_STALE}/data/payout-address"
+grep -q pruned "${APP_STALE}/data/storage-mode"
 grep -q chain "${APP_STALE}/data/zakura/state"
 SCRIPT_APP_REPO_DIR="${DIRECT}" UMBREL_ROOT="${STORE_ROOT}" APP_DATA_DIR="${APP_STALE}" sh "${ROOT}/${APP}/hooks/pre-start"
 grep -q from-env "${APP_STALE}/portal/server.py"
@@ -272,6 +293,7 @@ printf 'still-old\n' > "${APP_STALE}/portal/index.html"
 SCRIPT_APP_REPO_DIR="" UMBREL_ROOT="${STORE_ROOT}/missing" APP_DATA_DIR="${APP_STALE}" sh "${ROOT}/${APP}/hooks/pre-start"
 grep -q still-old "${APP_STALE}/portal/index.html"
 grep -q saved-address "${APP_STALE}/data/payout-address"
+grep -q pruned "${APP_STALE}/data/storage-mode"
 # Multiple store checkouts: prefer matching installed version, else newest version.
 MULTI_ROOT="$(mktemp -d)"
 mkdir -p \

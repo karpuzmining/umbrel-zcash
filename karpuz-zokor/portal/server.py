@@ -22,6 +22,9 @@ from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 ADDRESS_FILE = DATA_DIR / "payout-address"
+DEFAULT_STORAGE = "archive"
+STORAGE_MODES = ("archive", "pruned")
+PRUNED_RETENTION = 10000
 RPC_URL = os.environ.get("ZAKURA_RPC_URL", "http://zakura:8232")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
@@ -60,6 +63,10 @@ MAINNET_PREFIXES = (b"\x1c\xb8", b"\x1c\xbd")
 
 
 class AddressError(ValueError):
+    pass
+
+
+class StorageError(ValueError):
     pass
 
 
@@ -115,6 +122,122 @@ def save_address(addr: str) -> None:
     os.replace(tmp, ADDRESS_FILE)
 
 
+def _write_data_file(path: Path, text: str, prefix: str) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=DATA_DIR, prefix=prefix)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def normalize_storage_mode(value) -> str:
+    if not isinstance(value, str):
+        raise StorageError("Choose Full or Pruned storage.")
+    mode = value.strip().lower()
+    if mode in ("full", "archive"):
+        return "archive"
+    if mode == "pruned":
+        return "pruned"
+    raise StorageError("Choose Full or Pruned storage.")
+
+
+def _read_storage_file(path: Path):
+    try:
+        text = path.read_text().strip().lower()
+    except OSError:
+        return None
+    if text in ("full", "archive"):
+        return "archive"
+    if text == "pruned":
+        return "pruned"
+    return None
+
+
+def storage_file() -> Path:
+    return DATA_DIR / "storage-mode"
+
+
+def storage_applied_file() -> Path:
+    return DATA_DIR / "storage-applied"
+
+
+def chain_dir() -> Path:
+    return DATA_DIR / "zakura"
+
+
+def load_storage_mode() -> str:
+    return _read_storage_file(storage_file()) or DEFAULT_STORAGE
+
+
+def load_applied_storage():
+    return _read_storage_file(storage_applied_file())
+
+
+def has_chain_state() -> bool:
+    try:
+        next(chain_dir().iterdir())
+    except (OSError, StopIteration):
+        return False
+    return True
+
+
+def storage_change_requires_confirm(requested: str) -> bool:
+    current = load_storage_mode()
+    if requested == current:
+        return False
+    applied = load_applied_storage()
+    # A first choice on an empty install is not a destructive switch.
+    if not has_chain_state() and applied is None:
+        return False
+    return True
+
+
+def save_storage_mode(mode: str) -> None:
+    _write_data_file(storage_file(), mode + "\n", ".storage-")
+
+
+def apply_storage_choice(payload) -> dict:
+    if not isinstance(payload, dict):
+        raise StorageError("Choose Full or Pruned storage.")
+    mode = normalize_storage_mode(payload.get("mode"))
+    confirm = payload.get("confirm") is True
+    current = load_storage_mode()
+    if mode == current:
+        return {"ok": True, "mode": mode, "unchanged": True}
+    if storage_change_requires_confirm(mode) and not confirm:
+        if mode == "pruned":
+            raise StorageError(
+                "Switching a full node to pruned storage is one-way. "
+                "Confirm that you understand historic transaction data will be deleted."
+            )
+        raise StorageError(
+            "Switching a pruned node back to full storage wipes the chain state. "
+            "Confirm that you understand Zakura must sync from genesis again."
+        )
+    save_storage_mode(mode)
+    return {"ok": True, "mode": mode, "unchanged": False}
+
+
+def storage_status() -> dict:
+    mode = load_storage_mode()
+    applied = load_applied_storage()
+    has_state = has_chain_state()
+    pending = applied is not None and applied != mode
+    return {
+        "mode": mode,
+        "applied": applied,
+        "pending": pending,
+        "has_chain_state": has_state,
+        "retention_blocks": PRUNED_RETENTION,
+        "disk_full": "300+ GB",
+        "disk_pruned": "12-20 GB",
+        "needs_confirm_to_pruned": storage_change_requires_confirm("pruned") if mode != "pruned" else False,
+        "needs_confirm_to_archive": storage_change_requires_confirm("archive") if mode != "archive" else False,
+        "snapshot_bootstrap": False,
+    }
+
+
 def rpc(method: str):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": []}).encode()
     req = urllib.request.Request(RPC_URL, data=body, headers={"Content-Type": "application/json"})
@@ -168,6 +291,8 @@ def node_status(configured: bool) -> dict:
             "peers": peers,
             "version": net.get("subversion"),
             "synced": synced,
+            "pruned": info.get("pruned"),
+            "pruneheight": info.get("pruneheight"),
         }
     except Exception:
         return {"reachable": False, "state": "starting"}
@@ -562,11 +687,12 @@ def status() -> dict:
         "cpu_stratum_url": f"stratum+tcp://{DEVICE}:{CPU_STRATUM_PORT}",
         "node": node_status(configured),
         "pool": pool_status(configured),
+        "storage": storage_status(),
     }
 
 
 def check_payout_headers(headers):
-    """Reject non-JSON and cross-site POST /api/payout requests.
+    """Reject non-JSON and cross-site POST requests that change saved settings.
 
     Requiring application/json plus a custom header (X-Zokor-Request: 1) forces
     browsers to send a CORS preflight on cross-origin requests; this server
@@ -623,34 +749,49 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_json(404, {"error": "not found"})
 
+    def _read_json_body(self):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 4096:
+            return None, (400, {"error": "The request was empty or too large."})
+        try:
+            payload = json.loads(self.rfile.read(length))
+        except ValueError:
+            return None, (400, {"error": "The request was not valid JSON."})
+        return payload, None
+
     def do_POST(self):
-        if self.path.split("?", 1)[0] != "/api/payout":
+        path = self.path.split("?", 1)[0]
+        if path not in ("/api/payout", "/api/storage"):
             self.send_json(404, {"error": "not found"})
             return
         err = check_payout_headers(self.headers)
         if err is not None:
             self.send_json(err[0], {"error": err[1]})
             return
-        try:
-            length = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            length = 0
-        if length <= 0 or length > 4096:
-            self.send_json(400, {"error": "The request was empty or too large."})
+        payload, body_err = self._read_json_body()
+        if body_err is not None:
+            self.send_json(body_err[0], body_err[1])
+            return
+        if path == "/api/payout":
+            try:
+                addr = validate_address(payload.get("address") if isinstance(payload, dict) else None)
+            except AddressError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            save_address(addr)
+            print("[portal] payout address saved", flush=True)
+            self.send_json(200, {"ok": True})
             return
         try:
-            payload = json.loads(self.rfile.read(length))
-        except ValueError:
-            self.send_json(400, {"error": "The request was not valid JSON."})
-            return
-        try:
-            addr = validate_address(payload.get("address") if isinstance(payload, dict) else None)
-        except AddressError as exc:
+            result = apply_storage_choice(payload)
+        except StorageError as exc:
             self.send_json(400, {"error": str(exc)})
             return
-        save_address(addr)
-        print("[portal] payout address saved", flush=True)
-        self.send_json(200, {"ok": True})
+        print("[portal] storage mode saved: " + result["mode"], flush=True)
+        self.send_json(200, result)
 
 
 def main():

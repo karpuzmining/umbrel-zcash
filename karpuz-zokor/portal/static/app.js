@@ -4,6 +4,7 @@
   var TABS = ["overview", "miners", "connect", "setup"];
   var state = null;
   var addressDirty = false;
+  var storageDirty = false;
   var offline = false;
   var chartCtx = null;
 
@@ -436,8 +437,12 @@
         ["Verified", typeof node.progress === "number" ? (node.progress * 100).toFixed(2) + "%" : "\u2014"],
         ["Peers", node.peers === null || node.peers === undefined ? "\u2014" : fmtInt(node.peers)],
         ["Difficulty", typeof node.difficulty === "number" ? fmtInt(node.difficulty) : "\u2014"],
-        ["Version", node.version ? node.version.replace(/\//g, " ").trim() : "\u2014"]
+        ["Version", node.version ? node.version.replace(/\//g, " ").trim() : "\u2014"],
+        ["Storage", node.pruned === true ? "Pruned" : (node.pruned === false ? "Full" : ((s.storage && s.storage.mode === "pruned") ? "Pruned" : "Full"))]
       ];
+      if (node.pruned === true && node.pruneheight !== null && node.pruneheight !== undefined) {
+        rows.push(["Prune height", fmtInt(node.pruneheight) || "\u2014"]);
+      }
     } else {
       tag.textContent = s.configured ? "Starting" : "Waiting";
       tag.className = "tag";
@@ -505,6 +510,8 @@
       ["Pool stats", pool.available ? "Reporting" : (s.configured ? "Not available" : "Waiting for an address")]
     ]);
 
+    renderStorage(s);
+
     $("foot-updated").textContent = "Experimental software";
   }
 
@@ -529,7 +536,70 @@
       });
   }
 
+  function selectedStorage() {
+    var checked = document.querySelector('input[name="storage-mode"]:checked');
+    return checked ? checked.value : "archive";
+  }
+
+  function storageNeedsConfirm(s, mode) {
+    var st = (s && s.storage) || {};
+    if (mode === (st.mode || "archive")) return false;
+    if (mode === "pruned") return !!st.needs_confirm_to_pruned;
+    return !!st.needs_confirm_to_archive;
+  }
+
+  function updateStorageConfirm() {
+    var box = $("storage-confirm");
+    var text = $("storage-confirm-text");
+    var label = $("storage-confirm-label");
+    var mode = selectedStorage();
+    if (!state || !storageNeedsConfirm(state, mode)) {
+      box.hidden = true;
+      $("storage-confirm-check").checked = false;
+      return;
+    }
+    box.hidden = false;
+    if (mode === "pruned") {
+      text.textContent = "Switching this full node to pruned storage is one-way. Zakura will delete historic transaction data and keep the last 10,000 blocks. Returning to Full later wipes the chain and requires a full resync.";
+      label.textContent = "I understand that pruning is one-way and cannot be undone without a full resync.";
+    } else {
+      text.textContent = "Switching this pruned node back to Full storage wipes the current chain state. Zakura must sync from genesis again, which needs 300+ GB of disk and a long time.";
+      label.textContent = "I understand that the pruned chain will be wiped and the node will resync from genesis.";
+    }
+  }
+
+  function renderStorage(s) {
+    var st = s.storage || {};
+    var mode = st.mode || "archive";
+    var tag = $("storage-tag");
+    if (st.pending) {
+      tag.textContent = "Applying";
+      tag.className = "tag warn";
+    } else {
+      tag.textContent = mode === "pruned" ? "Pruned" : "Full";
+      tag.className = "tag ok";
+    }
+    if (!storageDirty) {
+      $("storage-archive").checked = mode !== "pruned";
+      $("storage-pruned").checked = mode === "pruned";
+    }
+    var applied = st.applied === "pruned" ? "Pruned" : (st.applied === "archive" ? "Full" : "Not applied yet");
+    kv($("storage-kv"), [
+      ["Saved mode", mode === "pruned" ? "Pruned" : "Full (archive)"],
+      ["Applied mode", applied],
+      ["Disk estimate", mode === "pruned" ? (st.disk_pruned || "12-20 GB") : (st.disk_full || "300+ GB")],
+      ["Retention", mode === "pruned" ? ((st.retention_blocks || 10000).toLocaleString("en-US") + " blocks") : "Full history"]
+    ]);
+    updateStorageConfirm();
+  }
+
   $("address").addEventListener("input", function () { addressDirty = true; });
+  document.querySelectorAll('input[name="storage-mode"]').forEach(function (input) {
+    input.addEventListener("change", function () {
+      storageDirty = true;
+      updateStorageConfirm();
+    });
+  });
 
   $("payout-form").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -547,6 +617,43 @@
         m.textContent = "Saved. The node and the pool start with this address.";
         m.className = "msg";
         addressDirty = false;
+      } else {
+        m.textContent = res.j.error || "Could not save.";
+        m.className = "msg err";
+      }
+      return refresh();
+    }).catch(function () {
+      m.textContent = "Could not reach the app.";
+      m.className = "msg err";
+    }).then(function () { btn.disabled = false; });
+  });
+
+  $("storage-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var m = $("storage-msg");
+    var btn = $("storage-save-btn");
+    var mode = selectedStorage();
+    var needs = state ? storageNeedsConfirm(state, mode) : false;
+    if (needs && !$("storage-confirm-check").checked) {
+      m.textContent = "Confirm the storage change before saving.";
+      m.className = "msg err";
+      return;
+    }
+    btn.disabled = true;
+    fetch("/api/storage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Zokor-Request": "1" },
+      body: JSON.stringify({ mode: mode, confirm: needs })
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+    }).then(function (res) {
+      if (res.ok) {
+        m.textContent = res.j.unchanged
+          ? "Storage is already set to this mode."
+          : "Saved. The node and the pool restart to apply this storage mode. The pool waits until the node is synced before it hands out work.";
+        m.className = "msg";
+        storageDirty = false;
+        $("storage-confirm-check").checked = false;
       } else {
         m.textContent = res.j.error || "Could not save.";
         m.className = "msg err";

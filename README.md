@@ -17,7 +17,7 @@ Zokor is an Umbrel community app store package that runs a Zcash full node and a
 - **Zakura**, a Zcash full node, which validates the chain and builds the block templates.
 - **Redis**, which stores the pool's share, worker, and block statistics.
 - **s-nomp** (Valargroup's Zcash fork of NOMP), which serves Stratum to miners and submits found blocks to Zakura.
-- **A dashboard** with four tabs: Overview, Miners, Connect, and Setup. The operator sets the payout address on the Setup tab.
+- **A dashboard** with four tabs: Overview, Miners, Connect, and Setup. The operator sets the payout address and the node storage mode on the Setup tab.
 
 The repository also contains a local regtest stack that runs the same node, Redis, and pool on a throwaway regtest chain, for development and testing.
 
@@ -44,13 +44,14 @@ Project defaults, unless changed:
 
 3. Open the **Karpuz Mining - Zokor** store and install **Zokor**.
 4. Open the Zokor dashboard (port 3827), go to the **Setup** tab, and save a transparent mainnet Zcash payout address (`t1` or `t3`) from a wallet you control. Neither Zakura nor s-nomp starts until an address is saved.
-5. Wait for Zakura to finish its initial mainnet sync.
-6. Point your Equihash miners at your Umbrel on Stratum port **45333** (difficulty 64), or **45334** for lower-difficulty miners, using your payout address (or `address.worker`) as the username and `x` as the password.
+5. On the same Setup tab, choose **Full (archive)** or **Pruned** storage. Full is the default and keeps every historic block. Pruned keeps consensus state and the last 10,000 blocks. Switching an existing full node to pruned is one-way and asks for confirmation. Switching a pruned node back to Full wipes the chain and asks for confirmation, because Zakura must sync from genesis again.
+6. Wait for Zakura to finish its initial mainnet sync. The pool does not hand out work before the node is synced.
+7. Point your Equihash miners at your Umbrel on Stratum port **45333** (difficulty 64), or **45334** for lower-difficulty miners, using your payout address (or `address.worker`) as the username and `x` as the password.
 
 Requirements for an Umbrel install:
 
 - An Umbrel running umbrelOS with community app store support (tested on umbrelOS 2.0, x86_64).
-- **Disk space:** plan for **300+ GB** of free SSD space for the full Zcash mainnet chain and growth, plus time for the initial sync.
+- **Disk space:** plan for **300+ GB** of free SSD space for a full (archive) Zcash mainnet node and growth, or about **12-20 GB** if you choose pruned storage. The first sync still takes time in either mode. This release does not download a Zakura snapshot.
 - A transparent mainnet payout address (`t1` or `t3`) that you control.
 
 ## Architecture
@@ -75,10 +76,10 @@ Requirements for an Umbrel install:
 How the pieces work together in the Umbrel package (`karpuz-zokor/docker-compose.yml`):
 
 - **app_proxy** is the Umbrel gateway. It serves the dashboard on the app port, 3827.
-- **portal** is the dashboard server, a Python standard library HTTP server in `python:3.12-alpine`. It serves the static dashboard, exposes `GET /api/status` and `POST /api/payout`, reads node status from the Zakura RPC, and reads pool and worker statistics from Redis with read-only commands. It saves the payout address to `data/payout-address`.
-- **zakura** runs Zakura 1.11.0 on mainnet. It stores chain state in `data/zakura`. A supervisor script, `scripts/run-zakura.sh`, starts the node only after a valid payout address is saved, passes that address as `ZAKURA_MINING__MINER_ADDRESS`, and restarts the node when the address changes.
+- **portal** is the dashboard server, a Python standard library HTTP server in `python:3.12-alpine`. It serves the static dashboard, exposes `GET /api/status`, `POST /api/payout`, and `POST /api/storage`, reads node status from the Zakura RPC, and reads pool and worker statistics from Redis with read-only commands. It saves the payout address to `data/payout-address` and the storage mode to `data/storage-mode`.
+- **zakura** runs Zakura 1.11.0 on mainnet. It stores chain state in `data/zakura`. A supervisor script, `scripts/run-zakura.sh`, starts the node only after a valid payout address is saved, passes that address as `ZAKURA_MINING__MINER_ADDRESS`, sets `ZAKURA_STATE__STORAGE_MODE` from the saved storage mode, and restarts the node when the address or storage mode changes. Switching a pruned database back to archive wipes `data/zakura`, because Zakura cannot reopen a pruned database as archive.
 - **redis** runs Redis 7. No volume is attached, so pool statistics do not survive removal of the Redis container.
-- **s-nomp** runs Valargroup s-nomp on mainnet with the stock mainnet share checks (`REGTEST_SHARE_CHECK` is `"0"`). A supervisor script, `scripts/run-s-nomp.sh`, starts the pool only after a valid payout address is saved, passes it as `POOL_ADDRESS`, and restarts the pool when the address changes.
+- **s-nomp** runs Valargroup s-nomp on mainnet with the stock mainnet share checks (`REGTEST_SHARE_CHECK` is `"0"`). A supervisor script, `scripts/run-s-nomp.sh`, starts the pool only after a valid payout address is saved, passes it as `POOL_ADDRESS`, and restarts the pool when the address or storage mode changes. s-nomp waits until Zakura reports that it is synced before it hands out work.
 - All services share an internal `mining` network. The portal joins it so it can reach Zakura RPC and Redis.
 
 RPC port 8232 is not published on the host. It is reachable only on the internal `mining` network. RPC cookie authentication is off because s-nomp connects to RPC without credentials.
@@ -155,6 +156,19 @@ The upstream s-nomp entrypoint has fallback pool addresses. They are not used: `
 
 For the local regtest stack, the payout address comes from `MINER_ADDRESS` in `local/.env`, which is ignored by git.
 
+## Storage mode
+
+The Setup tab offers two Zakura storage modes:
+
+- **Full (archive)** is the default. The node keeps every historic block. Plan for 300+ GB of free SSD space.
+- **Pruned** sets Zakura `storage_mode` to `pruned` (`ZAKURA_STATE__STORAGE_MODE=pruned`). The node keeps consensus state and raw transactions for the default and minimum mainnet retention of 10,000 blocks. Plan for about 12-20 GB. Pruned nodes still serve `getblocktemplate` and `submitblock` for solo mining. Historic `getrawtransaction` lookups below the retention window are not available.
+
+The portal saves the choice to `data/storage-mode`. Missing or invalid values are treated as archive, so existing installs stay on full storage until the operator changes the setting.
+
+Switching an existing full node to pruned is one-way: Zakura deletes historic transaction data, and a pruned database cannot be reopened as archive. The dashboard warns and requires an explicit confirmation. Switching pruned back to Full wipes the chain cache and requires confirmation, because the node must sync from genesis again.
+
+This release does not download a Zakura pruned snapshot. Snapshot bootstrap would start the node near the tip from Zakura's published ~12 GiB archive, but that trusts the published snapshot, needs about twice that disk while the download and extract overlap, and needs `zstd`, which the pinned Zakura 1.11.0 image does not include. A pruned node in this release still syncs from genesis, then stays near the pruned disk size.
+
 ## Dashboard
 
 | Tab | What it shows |
@@ -162,7 +176,7 @@ For the local regtest stack, the payout address comes from `MINER_ADDRESS` in `l
 | Overview | Node state, node height, sync progress, pool hashrate with a history chart, the best share, workers online, blocks found, node details (height, headers, estimated tip, verified progress, peers, difficulty, version), the Stratum URLs, and recent blocks found. |
 | Miners | Accepted shares, rejected shares, pool hashrate, and the workers in the latest stats window, with each worker's recent and total share counts, assigned difficulty and best share. |
 | Connect | Stratum URL, low difficulty Stratum URL, username (your payout address), username with an optional worker name, and password (`x`, not checked), each with a copy button, plus connection steps. |
-| Setup | Payout address form, the saved address, node and pool state, and notes on what happens after saving. |
+| Setup | Payout address form, Full or Pruned storage with disk estimates, confirmation for one-way or resync switches, the saved address and storage mode, node and pool state, and notes on what happens after saving. |
 
 Best share is the highest difficulty that an accepted share actually reached, in the same units as the share difficulty (64 on the ASIC port). s-nomp computes this value for every share (shareDiff) but only stores the difficulty assigned to the miner. A small recorder added by scripts/s-nomp-entrypoint.sh listens for accepted shares and keeps the best value overall and per worker in data/best-share/best.json, so it survives restarts and updates. The portal reads that file and returns it as pool.best_share and workers[].best_share in /api/status. Before the first accepted share, the dashboard shows an empty state. Rejected shares are not counted.
 
@@ -179,7 +193,7 @@ bash scripts/verify-package.sh
 python3 -m unittest discover -s karpuz-zokor/portal/tests -v
 ```
 
-`scripts/verify-package.sh` checks the store and app manifests, the compose file, shell syntax, that the packaged s-nomp entrypoint matches the local one, scans the package for addresses, keys, and emojis, checks the dashboard files, icon, and gallery, runs the portal unit tests (address validation, CSRF protection, regtest node status, and hashrate stats correction), and tests the `hooks/pre-start` hook including multi-store selection. It needs Docker Compose for `docker compose config`.
+`scripts/verify-package.sh` checks the store and app manifests, the compose file, shell syntax, that the packaged s-nomp entrypoint matches the local one, scans the package for addresses, keys, and emojis, checks the dashboard files, icon, and gallery, runs the portal unit tests (address validation, CSRF protection, storage mode validation and confirmation, regtest node status, and hashrate stats correction), and tests the `hooks/pre-start` hook including multi-store selection. It needs Docker Compose for `docker compose config`.
 
 ## Known limitations
 
@@ -196,6 +210,7 @@ python3 -m unittest discover -s karpuz-zokor/portal/tests -v
 - Never commit wallet addresses, pool user strings, private keys, seeds, viewing keys, or other wallet secrets. `local/.env` is ignored by git.
 - The payout address is chosen by the operator in the dashboard. Nothing in the package sets one.
 - `POST /api/payout` requires `Content-Type: application/json`, the custom header `X-Zokor-Request: 1` (forcing a CORS preflight on cross-origin browser requests), and rejects cross-site `Sec-Fetch-Site` values and `Origin: null`.
+- `POST /api/storage` uses the same JSON content type, `X-Zokor-Request: 1` header, and cross-site checks as payout updates. Destructive storage switches also require `confirm: true`.
 - Access control to the dashboard itself relies on Umbrel's app gateway authentication.
 - Zakura RPC has cookie authentication off and is not published on the host. It is reachable only on the app's internal `mining` network.
 - `REGTEST_SHARE_CHECK` relaxes share checks and must never be enabled outside local regtest. The Umbrel package sets it to `"0"`.
