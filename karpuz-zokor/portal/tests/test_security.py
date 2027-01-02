@@ -156,7 +156,7 @@ class NodeStatusRegtestTests(unittest.TestCase):
                     "difficulty": 1.0,
                 }
             if method == "getnetworkinfo":
-                return {"subversion": "/Zakura:1.11.0/", "connections": 0}
+                return {"subversion": "/Zakura:1.11.1/", "connections": 0}
             if method == "getpeerinfo":
                 return []
             raise AssertionError(method)
@@ -178,7 +178,7 @@ class NodeStatusRegtestTests(unittest.TestCase):
                     "difficulty": 130694211.7,
                 }
             if method == "getnetworkinfo":
-                return {"subversion": "/Zakura:1.11.0/", "connections": 8}
+                return {"subversion": "/Zakura:1.11.1/", "connections": 8}
             if method == "getpeerinfo":
                 return [{}] * 8
             raise AssertionError(method)

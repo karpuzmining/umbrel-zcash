@@ -21,7 +21,7 @@ Zokor is an Umbrel community app store package that runs a Zcash full node and a
 
 The repository also contains a local regtest stack that runs the same node, Redis, and pool on a throwaway regtest chain, for development and testing.
 
-**Status:** experimental, version 0.2.0. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet (node synced, shares accepted, pool hashrate reported); no mainnet block has been found yet. See [Status](#status) and [Known limitations](#known-limitations) (including the Zakura 1.11.0 end-of-support window).
+**Status:** experimental, version 0.2.1. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet (node synced, shares accepted, pool hashrate reported); no mainnet block has been found yet. See [Status](#status) and [Known limitations](#known-limitations) (including the Zakura 1.11.1 end-of-support window).
 
 ## Why Zokor exists
 
@@ -76,7 +76,7 @@ How the pieces work together in the Umbrel package (`karpuz-zokor/docker-compose
 
 - **app_proxy** is the Umbrel gateway. It serves the dashboard on the app port, 3827.
 - **portal** is the dashboard server, a Python standard library HTTP server in `python:3.12-alpine`. It serves the static dashboard, exposes `GET /api/status` and `POST /api/payout`, reads node status from the Zakura RPC, and reads pool and worker statistics from Redis with read-only commands. It saves the payout address to `data/payout-address`.
-- **zakura** runs Zakura 1.11.0 on mainnet. It stores chain state in `data/zakura`. A supervisor script, `scripts/run-zakura.sh`, starts the node only after a valid payout address is saved, passes that address as `ZAKURA_MINING__MINER_ADDRESS`, and restarts the node when the address changes.
+- **zakura** runs Zakura 1.11.1 on mainnet. It stores chain state in `data/zakura`. A supervisor script, `scripts/run-zakura.sh`, starts the node only after a valid payout address is saved, passes that address as `ZAKURA_MINING__MINER_ADDRESS`, and restarts the node when the address changes.
 - **redis** runs Redis 7. No volume is attached, so pool statistics do not survive removal of the Redis container.
 - **s-nomp** runs Valargroup s-nomp on mainnet with the stock mainnet share checks (`REGTEST_SHARE_CHECK` is `"0"`). A supervisor script, `scripts/run-s-nomp.sh`, starts the pool only after a valid payout address is saved, passes it as `POOL_ADDRESS`, and restarts the pool when the address changes.
 - All services share an internal `mining` network. The portal joins it so it can reach Zakura RPC and Redis.
@@ -183,9 +183,9 @@ python3 -m unittest discover -s karpuz-zokor/portal/tests -v
 
 ## Known limitations
 
-- **Zakura 1.11.0 end of support.** The Zakura v1.11.0 release notes state that mainnet support ends at block 3,752,904 (around January 4-5, 2027). No newer Zakura release is available yet. Zokor will need a manifest/compose update as soon as a newer Zakura release ships.
+- **Zakura 1.11.1 end of support.** The Zakura v1.11.1 release notes state that mainnet support ends at block 3,773,636 (around January 10-11, 2027). Zokor will need a manifest/compose update as soon as a newer Zakura release ships.
 - **No mainnet block found yet.** Mainnet sync, Stratum connections, share acceptance, and dashboard hashrate reporting have been tested on umbrelOS 2.0 (x86_64) with a real Equihash miner, and full block submission has been verified on regtest, but a mainnet block has not yet been found with Zokor.
-- **ARM64 runtime not yet tested on hardware.** The s-nomp image builds for both `linux/amd64` and `linux/arm64`, and Zakura 1.11.0 is multi-arch, but live Umbrel testing so far has been on x86_64.
+- **ARM64 runtime not yet tested on hardware.** The s-nomp image builds for both `linux/amd64` and `linux/arm64`, and Zakura 1.11.1 is multi-arch, but live Umbrel testing so far has been on x86_64.
 - **Node 10 pool runtime.** s-nomp is built with Node 10.24.1, because its native Equihash module does not work with newer Node versions. Node 10 is past end of life.
 - **Redis has no volume.** Pool statistics are lost when the Redis container is removed.
 - **Transparent payouts only.** Only `t1` and `t3` payout addresses are accepted.
@@ -211,7 +211,7 @@ The bundled Outfit and IBM Plex Mono fonts are under the SIL Open Font License 1
 
 ## Status
 
-- **Umbrel package:** version 0.2.0. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet; no mainnet block found yet.
+- **Umbrel package:** version 0.2.1. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet; no mainnet block found yet.
 - **Local regtest stack:** working (template, Stratum, share acceptance, and block production verified).
 - **Pool image:** published from `local/s-nomp/Dockerfile` for `linux/amd64` and `linux/arm64` as `ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:d436292a8b567af01d06861825e09713b5f120eb75832f8bf108de861dda96ac` (see `karpuz-zokor/README.md`).
-- **Zakura node:** pinned to `zakuracore/zakura:1.11.0` (mainnet support ends at block 3,752,904, around January 4-5, 2027).
+- **Zakura node:** pinned to `zakuracore/zakura:1.11.1` (mainnet support ends at block 3,773,636, around January 10-11, 2027).

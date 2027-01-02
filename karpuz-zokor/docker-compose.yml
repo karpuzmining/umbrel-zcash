@@ -8,7 +8,7 @@ version: "3.7"
 # s-nomp services wait for that file and restart when it changes.
 #
 # Images:
-#   zakuracore/zakura:1.11.0 and redis:7-alpine are pinned by digest.
+#   zakuracore/zakura:1.11.1 and redis:7-alpine are pinned by digest.
 #   ghcr.io/karpuzmining/zokor-s-nomp:749658d is published from local/s-nomp
 #   for amd64 and arm64 and is pinned by its multi-arch index digest.
 
@@ -55,7 +55,7 @@ services:
       start_period: 10s
 
   zakura:
-    image: zakuracore/zakura:1.11.0@sha256:9ef71f74ff7dc8d934fda47f48d3389eb4743b55851985facd0cc51da0de0a5e
+    image: zakuracore/zakura:1.11.1@sha256:d163c6e1e32cc0508dbcca6a3ea2efedfa1d3f86c566e04f3ab6d5ab52c8ee45
     restart: unless-stopped
     stop_grace_period: 2m
     user: "0:0"

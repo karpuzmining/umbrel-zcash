@@ -53,6 +53,8 @@ if str(s["s-nomp"]["environment"].get("REGTEST_SHARE_CHECK")) != "0":
     sys.exit("s-nomp must run with REGTEST_SHARE_CHECK=0")
 if s["s-nomp"].get("image") != "ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:d436292a8b567af01d06861825e09713b5f120eb75832f8bf108de861dda96ac":
     sys.exit("s-nomp must use the published ghcr.io image pinned to its multi-arch index digest")
+if s["zakura"].get("image") != "zakuracore/zakura:1.11.1@sha256:d163c6e1e32cc0508dbcca6a3ea2efedfa1d3f86c566e04f3ab6d5ab52c8ee45":
+    sys.exit("zakura must use the pinned multi-arch image for Zakura 1.11.1")
 if s["s-nomp"]["environment"].get("NETWORK") != "Mainnet":
     sys.exit("s-nomp must run on Mainnet")
 for name, svc in s.items():
