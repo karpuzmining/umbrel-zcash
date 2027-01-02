@@ -24,7 +24,7 @@ When the s-nomp image is distributed, the GPL-2.0 requires that recipients also 
 
 | Component | Version | License | How Zokor uses it |
 |-----------|---------|---------|-------------------|
-| Zakura, https://github.com/zakura-core/zakura | v1.11.0 | MIT or Apache-2.0 | `local/docker-compose.yml` is adapted from Zakura v1.11.0 `docker/mining/docker-compose.yml`. `local/s-nomp-entrypoint.sh` is based on Zakura v1.11.0 `docker/mining/s-nomp-entrypoint.sh`. The node runs from the published image `zakuracore/zakura:1.11.0`. |
+| Zakura, https://github.com/zakura-core/zakura | v1.11.1 | MIT or Apache-2.0 | `local/docker-compose.yml` is adapted from Zakura v1.11.0 `docker/mining/docker-compose.yml`. `local/s-nomp-entrypoint.sh` is based on Zakura v1.11.0 `docker/mining/s-nomp-entrypoint.sh`. The node runs from the published image `zakuracore/zakura:1.11.1`. |
 
 ## Services pulled as container images
 

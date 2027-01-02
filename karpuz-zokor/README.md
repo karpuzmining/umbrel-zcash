@@ -7,7 +7,7 @@ Overview of the project, install steps, testing, and license: see the [root READ
 | File | Purpose |
 |------|---------|
 | `../umbrel-app-store.yml` | Store manifest, id `karpuz-zokor` (distinct from `karpuz` used by `hydrapool-umbrel-store` so both community stores can coexist in umbrelOS). |
-| `umbrel-app.yml` | App manifest (app id `karpuz-zokor`, version `0.2.0`). |
+| `umbrel-app.yml` | App manifest (app id `karpuz-zokor`, version `0.2.1``). |
 | `docker-compose.yml` | `app_proxy`, dashboard (portal), Zakura, Redis, and s-nomp. Mainnet, solo only. |
 | `exports.sh` | Exports the stratum and peer ports. |
 | `hooks/pre-start` | Copies `portal/` and `scripts/` from the matching or newest store checkout into the app data directory before start, because Umbrel updates do not copy those directories. Leaves `data/` alone. |
@@ -67,7 +67,7 @@ Already pinned and public:
 | Service | Image |
 |---------|-------|
 | portal | `python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc` |
-| zakura | `zakuracore/zakura:1.11.0@sha256:9ef71f74ff7dc8d934fda47f48d3389eb4743b55851985facd0cc51da0de0a5e` |
+| zakura | `zakuracore/zakura:1.11.1@sha256:d163c6e1e32cc0508dbcca6a3ea2efedfa1d3f86c566e04f3ab6d5ab52c8ee45` |
 | redis | `redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe` |
 
-Zakura v1.11.0 mainnet support lasts until block 3,752,904 (around January 4-5, 2027). No newer Zakura release is available yet.
+Zakura v1.11.1 mainnet support lasts until block 3,773,636 (around January 10-11, 2027).

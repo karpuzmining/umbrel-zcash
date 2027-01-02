@@ -2,7 +2,7 @@
 #
 # Adapted from Zakura v1.11.0 docker/mining/docker-compose.yml
 # (Zakura node + Redis + Valargroup s-nomp), changed for local regtest:
-#   - published image zakuracore/zakura:1.11.0 instead of a source build
+#   - published image zakuracore/zakura:1.11.1 instead of a source build
 #   - network Regtest with NU5 and NU6 active from height 1, ephemeral chain
 #     state, no peer port published
 #   - RPC reachable on 127.0.0.1 only, for local checks
@@ -16,7 +16,7 @@ name: umbrel-zcash-regtest
 
 services:
   zakura:
-    image: zakuracore/zakura:1.11.0
+    image: zakuracore/zakura:1.11.1
     environment:
       # Regtest with NU5 and NU6 active from height 1. See zakura-regtest.toml.
       CONFIG_FILE_PATH: /etc/zakura/zakura-regtest.toml

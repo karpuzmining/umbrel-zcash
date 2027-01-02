@@ -198,6 +198,7 @@
             <span class="tag" id="setup-tag"></span>
           </div>
           <p class="fine lead">Block rewards go to this address. Use a mainnet transparent address that starts with <code>t1</code> or <code>t3</code>. Shielded and Unified Addresses are not supported yet.</p>
+          <p class="fine">Need a Zcash wallet? <a class="link" href="https://zodl.com/" target="_blank" rel="noopener noreferrer">Get Zodl</a>, then tap <strong>Receive</strong> and choose <strong>Transparent Address</strong>. Zodl can shield your rewards in one tap after they arrive.</p>
           <form id="payout-form" novalidate>
             <label for="address">Payout address</label>
             <div class="field">
@@ -220,7 +221,7 @@
           </ol>
           <div class="callout">
             <strong>First sync</strong>
-            <p>A full node needs a large amount of disk space, and the first sync can take a long time. A pruned node uses much less disk, but it still syncs from genesis in this release. Zakura 1.11.0 stops being supported on mainnet around Jan 4, 2027, so update the app when a newer release is packaged.</p>
+            <p>A full node needs a large amount of disk space, and the first sync can take a long time. A pruned node uses much less disk, but it still syncs from genesis in this release. Zakura 1.11.1 stops being supported on mainnet around Jan 10-11, 2027, so update the app when a newer release is packaged.</p>
           </div>
         </article>
       </div>
@@ -260,7 +261,7 @@
           <p class="msg" id="storage-msg" role="status"></p>
         </form>
         <dl class="kv" id="storage-kv"></dl>
-        <p class="fine" id="storage-note">This release does not download a Zakura snapshot. A pruned node still syncs from genesis, then stays near 12-20 GB. Snapshot bootstrap would trust Zakura's published chain state, and the Zakura 1.11.0 image does not include the zstd tool those archives need.</p>
+        <p class="fine" id="storage-note">This release does not download a Zakura snapshot. A pruned node still syncs from genesis, then stays near 12-20 GB. Snapshot bootstrap would trust Zakura's published chain state, and the Zakura 1.11.1 image does not include the zstd tool those archives need.</p>
       </article>
     </section>
   </main>

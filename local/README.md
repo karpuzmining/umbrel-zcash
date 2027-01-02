@@ -8,7 +8,7 @@ Adapted from Zakura v1.11.0 `docker/mining/`.
 
 | Piece | Source |
 |-------|--------|
-| Zakura | `zakuracore/zakura:1.11.0` |
+| Zakura | `zakuracore/zakura:1.11.1` |
 | Redis | `redis:7-alpine` |
 | s-nomp | Valargroup s-nomp `749658d21f30a96358f202eba4e01dd752a11f02`, built by `s-nomp/Dockerfile` |
 

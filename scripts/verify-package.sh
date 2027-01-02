@@ -53,6 +53,8 @@ if str(s["s-nomp"]["environment"].get("REGTEST_SHARE_CHECK")) != "0":
     sys.exit("s-nomp must run with REGTEST_SHARE_CHECK=0")
 if s["s-nomp"].get("image") != "ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:d436292a8b567af01d06861825e09713b5f120eb75832f8bf108de861dda96ac":
     sys.exit("s-nomp must use the published ghcr.io image pinned to its multi-arch index digest")
+if s["zakura"].get("image") != "zakuracore/zakura:1.11.1@sha256:d163c6e1e32cc0508dbcca6a3ea2efedfa1d3f86c566e04f3ab6d5ab52c8ee45":
+    sys.exit("zakura must use the pinned multi-arch image for Zakura 1.11.1")
 if s["s-nomp"]["environment"].get("NETWORK") != "Mainnet":
     sys.exit("s-nomp must run on Mainnet")
 for name, svc in s.items():
@@ -195,6 +197,11 @@ for rel in ("portal/static/index.html", "portal/static/app.css", "portal/static/
             "icon.svg", "icon.png"):
     if not (app / rel).is_file():
         sys.exit(f"missing {app / rel}")
+def image_size(path):
+    from PIL import Image
+    with Image.open(path) as im:
+        return im.size
+
 def png_size(path):
     data = path.read_bytes()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
@@ -202,30 +209,11 @@ def png_size(path):
     return struct.unpack(">II", data[16:24])
 if png_size(app / "icon.png") != (512, 512):
     sys.exit("icon.png must be 512x512")
-gallery = sorted(list((app / "gallery").glob("*.png")) + list((app / "gallery").glob("*.jpg")))
+gallery = sorted(g for g in (app / "gallery").iterdir() if g.suffix.lower() in (".png", ".jpg", ".jpeg"))
 if len(gallery) < 3:
     sys.exit("gallery needs at least 3 screenshots")
-def jpeg_size(path):
-    data = path.read_bytes()
-    if data[:2] != b"\xff\xd8":
-        sys.exit(f"{path} is not a JPEG")
-    i = 2
-    while i < len(data) - 8:
-        if data[i] != 0xFF:
-            i += 1
-            continue
-        marker = data[i + 1]
-        if marker in (0xC0, 0xC1, 0xC2):
-            h, w = struct.unpack(">HH", data[i + 5:i + 9])
-            return w, h
-        if marker in (0xD8, 0xD9, 0x01) or 0xD0 <= marker <= 0xD7:
-            i += 2
-            continue
-        seglen = struct.unpack(">H", data[i + 2:i + 4])[0]
-        i += 2 + seglen
-    sys.exit(f"{path} has no JPEG size")
 for g in gallery:
-    w, h = png_size(g) if g.suffix.lower() == ".png" else jpeg_size(g)
+    w, h = image_size(g)
     if w != 1440:
         sys.exit(f"{g} is {w}px wide; gallery screenshots are 1440px wide")
 # The rebrand replaced the navy and purple palette. Fail if any of it comes back.
