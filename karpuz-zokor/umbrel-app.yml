@@ -3,7 +3,7 @@ id: karpuz-zokor
 name: Zokor
 tagline: A Zcash node and solo mining pool on your Umbrel
 category: Mining
-version: "0.2.1"
+version: "0.2.2"
 port: 3827
 icon: https://raw.githubusercontent.com/karpuzmining/zokor/main/karpuz-zokor/icon.png
 description: >-
@@ -51,7 +51,7 @@ path: ""
 defaultUsername: ""
 defaultPassword: ""
 releaseNotes: >-
-  Updates the Zakura node to 1.11.1, extending mainnet support to block
-  3,773,636 (around January 10-11, 2027). Existing chain data upgrades in place
-  without a resync. Also includes a link to Zodl for users who need a Zcash
-  wallet, and refreshed store screenshots.
+  Fixes a startup problem where miners could not connect if the pool started
+  before the Zakura node was ready. The pool now waits for the node and restarts
+  automatically if its mining ports stop accepting connections. Retains Zakura
+  1.11.1 and the full or pruned storage option.

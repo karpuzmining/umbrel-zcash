@@ -7,7 +7,7 @@ Overview of the project, install steps, testing, and license: see the [root READ
 | File | Purpose |
 |------|---------|
 | `../umbrel-app-store.yml` | Store manifest, id `karpuz-zokor` (distinct from `karpuz` used by `hydrapool-umbrel-store` so both community stores can coexist in umbrelOS). |
-| `umbrel-app.yml` | App manifest (app id `karpuz-zokor`, version `0.2.1``). |
+| `umbrel-app.yml` | App manifest (app id `karpuz-zokor`, version `0.2.2`). |
 | `docker-compose.yml` | `app_proxy`, dashboard (portal), Zakura, Redis, and s-nomp. Mainnet, solo only. |
 | `exports.sh` | Exports the stratum and peer ports. |
 | `hooks/pre-start` | Copies `portal/` and `scripts/` from the matching or newest store checkout into the app data directory before start, because Umbrel updates do not copy those directories. Leaves `data/` alone. |
@@ -15,7 +15,7 @@ Overview of the project, install steps, testing, and license: see the [root READ
 | `portal/static/` | Dashboard pages: `index.html`, `app.css`, `app.js`, `mark.svg`, and the bundled Outfit and IBM Plex Mono fonts (SIL OFL 1.1, see `OFL.txt`). |
 | `icon.svg`, `icon.png`, `gallery/` | Store icon (`512x512`) and dashboard screenshots (`1440px` wide, synthetic data only). |
 | `scripts/run-zakura.sh` | Starts Zakura only after a payout address is saved, applies the saved storage mode, and restarts the node when the address or storage mode changes. Switching pruned back to archive wipes the chain cache. |
-| `scripts/run-s-nomp.sh` | Same for s-nomp. Restarts the pool when the address or storage mode changes. The pool still waits until the node is synced before it hands out work. |
+| `scripts/run-s-nomp.sh` | Same for s-nomp. Waits for Zakura RPC before starting. Restarts the pool when the address or storage mode changes, or when stratum ports remain unavailable while the node is synced. The pool still waits until the node is synced before it hands out work. |
 | `scripts/s-nomp-entrypoint.sh` | Copy of `local/s-nomp-entrypoint.sh`. `scripts/verify-package.sh` checks that the two match. |
 
 ## Payout address

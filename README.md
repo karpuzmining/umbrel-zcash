@@ -21,7 +21,7 @@ Zokor is an Umbrel community app store package that runs a Zcash full node and a
 
 The repository also contains a local regtest stack that runs the same node, Redis, and pool on a throwaway regtest chain, for development and testing.
 
-**Status:** experimental, version 0.2.1. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet (node synced, shares accepted, pool hashrate reported); no mainnet block has been found yet. See [Status](#status) and [Known limitations](#known-limitations) (including the Zakura 1.11.1 end-of-support window).
+**Status:** experimental, version 0.2.2. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet (node synced, shares accepted, pool hashrate reported); no mainnet block has been found yet. See [Status](#status) and [Known limitations](#known-limitations) (including the Zakura 1.11.1 end-of-support window).
 
 ## Why Zokor exists
 
@@ -79,7 +79,7 @@ How the pieces work together in the Umbrel package (`karpuz-zokor/docker-compose
 - **portal** is the dashboard server, a Python standard library HTTP server in `python:3.12-alpine`. It serves the static dashboard, exposes `GET /api/status`, `POST /api/payout`, and `POST /api/storage`, reads node status from the Zakura RPC, and reads pool and worker statistics from Redis with read-only commands. It saves the payout address to `data/payout-address` and the storage mode to `data/storage-mode`.
 - **zakura** runs Zakura 1.11.1 on mainnet. It stores chain state in `data/zakura`. A supervisor script, `scripts/run-zakura.sh`, starts the node only after a valid payout address is saved, passes that address as `ZAKURA_MINING__MINER_ADDRESS`, sets `ZAKURA_STATE__STORAGE_MODE` from the saved storage mode, and restarts the node when the address or storage mode changes. Switching a pruned database back to archive wipes `data/zakura`, because Zakura cannot reopen a pruned database as archive.
 - **redis** runs Redis 7. No volume is attached, so pool statistics do not survive removal of the Redis container.
-- **s-nomp** runs Valargroup s-nomp on mainnet with the stock mainnet share checks (`REGTEST_SHARE_CHECK` is `"0"`). A supervisor script, `scripts/run-s-nomp.sh`, starts the pool only after a valid payout address is saved, passes it as `POOL_ADDRESS`, and restarts the pool when the address or storage mode changes. s-nomp waits until Zakura reports that it is synced before it hands out work.
+- **s-nomp** runs Valargroup s-nomp on mainnet with the stock mainnet share checks (`REGTEST_SHARE_CHECK` is `"0"`). A supervisor script, `scripts/run-s-nomp.sh`, starts the pool only after a valid payout address is saved, passes it as `POOL_ADDRESS`, and restarts the pool when the address or storage mode changes. Before starting the pool, it waits until Zakura RPC responds successfully to `getblockchaininfo`. s-nomp waits until Zakura reports that it is synced before it hands out work. A watchdog checks both stratum ports and restarts the pool if they remain unavailable for 4 minutes at startup, or 2 minutes after they had opened, while Zakura is synced and able to provide block templates. It does not restart the pool while the node is still syncing. Repeated watchdog restarts wait 10 seconds, doubling up to 5 minutes.
 - All services share an internal `mining` network. The portal joins it so it can reach Zakura RPC and Redis.
 
 RPC port 8232 is not published on the host. It is reachable only on the internal `mining` network. RPC cookie authentication is off because s-nomp connects to RPC without credentials.
@@ -226,7 +226,7 @@ The bundled Outfit and IBM Plex Mono fonts are under the SIL Open Font License 1
 
 ## Status
 
-- **Umbrel package:** version 0.2.1. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet; no mainnet block found yet.
+- **Umbrel package:** version 0.2.2. Tested on umbrelOS 2.0 (x86_64) with a real Equihash miner on mainnet; no mainnet block found yet.
 - **Local regtest stack:** working (template, Stratum, share acceptance, and block production verified).
 - **Pool image:** published from `local/s-nomp/Dockerfile` for `linux/amd64` and `linux/arm64` as `ghcr.io/karpuzmining/zokor-s-nomp:749658d@sha256:d436292a8b567af01d06861825e09713b5f120eb75832f8bf108de861dda96ac` (see `karpuz-zokor/README.md`).
 - **Zakura node:** pinned to `zakuracore/zakura:1.11.1` (mainnet support ends at block 3,773,636, around January 10-11, 2027).
