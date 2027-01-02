@@ -43,7 +43,7 @@ Project defaults, unless changed:
    `https://github.com/karpuzmining/zokor`
 
 3. Open the **Karpuz Mining - Zokor** store and install **Zokor**.
-4. Open the Zokor dashboard (port 3827), go to the **Setup** tab, and save a transparent mainnet Zcash payout address (`t1` or `t3`) from a wallet you control. Neither Zakura nor s-nomp starts until an address is saved.
+4. Open the Zokor dashboard (port 3827), go to the **Setup** tab, and save a transparent mainnet Zcash payout address (`t1` or `t3`) from a wallet you control. Need a Zcash wallet? [Zodl](https://zodl.com/) works: tap **Receive**, choose **Transparent Address**, and shield the rewards in one tap after they arrive. Neither Zakura nor s-nomp starts until an address is saved.
 5. Wait for Zakura to finish its initial mainnet sync.
 6. Point your Equihash miners at your Umbrel on Stratum port **45333** (difficulty 64), or **45334** for lower-difficulty miners, using your payout address (or `address.worker`) as the username and `x` as the password.
 
