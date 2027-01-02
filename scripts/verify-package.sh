@@ -197,6 +197,11 @@ for rel in ("portal/static/index.html", "portal/static/app.css", "portal/static/
             "icon.svg", "icon.png"):
     if not (app / rel).is_file():
         sys.exit(f"missing {app / rel}")
+def image_size(path):
+    from PIL import Image
+    with Image.open(path) as im:
+        return im.size
+
 def png_size(path):
     data = path.read_bytes()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
@@ -204,11 +209,11 @@ def png_size(path):
     return struct.unpack(">II", data[16:24])
 if png_size(app / "icon.png") != (512, 512):
     sys.exit("icon.png must be 512x512")
-gallery = sorted((app / "gallery").glob("*.png"))
+gallery = sorted(g for g in (app / "gallery").iterdir() if g.suffix.lower() in (".png", ".jpg", ".jpeg"))
 if len(gallery) < 3:
     sys.exit("gallery needs at least 3 screenshots")
 for g in gallery:
-    w, h = png_size(g)
+    w, h = image_size(g)
     if w != 1440:
         sys.exit(f"{g} is {w}px wide; gallery screenshots are 1440px wide")
 # The rebrand replaced the navy and purple palette. Fail if any of it comes back.
