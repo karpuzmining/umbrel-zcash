@@ -23,7 +23,7 @@ Run the package checks from the repository root:
 bash scripts/verify-package.sh
 ```
 
-Run the portal address tests:
+Run the portal tests:
 
 ```bash
 python3 -m unittest discover -s karpuz-zokor/portal/tests -v

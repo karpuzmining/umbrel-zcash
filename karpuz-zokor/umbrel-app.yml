@@ -20,17 +20,21 @@ description: >-
 
   Open the dashboard and enter your transparent Zcash payout address (t1
   or t3). The node and the pool do not start until an address is saved. No
-  payout address is built into the app. The dashboard shows node height,
-  sync progress, and peers, the stratum settings with copy buttons, and
-  pool hashrate, workers, shares, and blocks found when the pool reports
-  them. Point miners at this Umbrel on stratum port 45333, or port 45334
-  for lower-difficulty miners.
+  payout address is built into the app. On the Setup tab you can keep the
+  default full node or switch Zakura to pruned storage. The dashboard shows
+  node height, sync progress, and peers, the stratum settings with copy
+  buttons, and pool hashrate, workers, shares, and blocks found when the
+  pool reports them. Point miners at this Umbrel on stratum port 45333, or
+  port 45334 for lower-difficulty miners.
 
 
   A full Zcash mainnet node needs substantial disk space (plan for 300+ GB
-  of free SSD space) and time for the initial sync. Note: Zakura 1.11.1
-  mainnet support ends at block 3,773,636 (around January 10-11, 2027); watch
-  for a Zokor update once a newer Zakura release is available.
+  of free SSD space). Pruned storage keeps consensus state and the last
+  10,000 blocks and needs about 12-20 GB. Switching to pruned is one-way.
+  The first sync still takes time; this release does not download a Zakura
+  snapshot. Note: Zakura 1.11.1 mainnet support ends at block 3,773,636
+  (around January 10-11, 2027); watch for a Zokor update once a newer Zakura
+  release is available.
 
 developer: Karpuz Mining
 website: https://github.com/karpuzmining/zokor

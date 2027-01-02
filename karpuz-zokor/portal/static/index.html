@@ -170,7 +170,7 @@
           </div>
           <ol class="steps">
             <li><span>Save your transparent payout address on the Setup tab. The node and the pool start after that.</span></li>
-            <li><span>Wait for the node to finish its first sync. The pool cannot hand out work before then.</span></li>
+            <li><span>Wait for the node to finish its first sync. The pool cannot hand out work before then. Choose Full or Pruned storage on the Setup tab before that first sync if you want the smaller disk footprint.</span></li>
             <li><span>On the miner, set the pool URL to the stratum URL above.</span></li>
             <li><span>Set the username to your payout address, with an optional worker name after a dot.</span></li>
             <li><span>Set the password to <code>x</code> and save. Shares show up on the Miners tab.</span></li>
@@ -188,7 +188,7 @@
       <div class="section-head">
         <div>
           <p class="kicker">Setup</p>
-          <h2>Payout address</h2>
+          <h2>Payout address and storage</h2>
         </div>
       </div>
       <div class="grid-connect">
@@ -215,15 +215,54 @@
           </div>
           <ol class="steps">
             <li><span>The address is checked and saved on this Umbrel. No address is built into the app.</span></li>
-            <li><span>Zakura and the pool start with that address as the payout.</span></li>
-            <li><span>Saving a different address restarts the node and the pool.</span></li>
+            <li><span>Choose Full or Pruned storage. Full keeps the whole chain. Pruned keeps consensus state and the last 10,000 blocks.</span></li>
+            <li><span>Zakura and the pool start with that address as the payout. The pool waits until the node is synced before it hands out work.</span></li>
+            <li><span>Saving a different address, or changing storage, restarts the node and the pool.</span></li>
           </ol>
           <div class="callout">
             <strong>First sync</strong>
-            <p>A full Zcash node needs a large amount of disk space, and the first sync can take a long time. Zakura 1.11.1 stops being supported on mainnet around Jan 10-11, 2027, so update the app when a newer release is packaged.</p>
+            <p>A full node needs a large amount of disk space, and the first sync can take a long time. A pruned node uses much less disk, but it still syncs from genesis in this release. Zakura 1.11.1 stops being supported on mainnet around Jan 10-11, 2027, so update the app when a newer release is packaged.</p>
           </div>
         </article>
       </div>
+      <article class="card storage-card">
+        <div class="card-head">
+          <h3>Node storage</h3>
+          <span class="tag" id="storage-tag"></span>
+        </div>
+        <p class="fine lead">Zakura can keep the full chain, or run pruned. Pruned storage keeps the UTXO set, nullifiers, and other consensus state, plus raw transactions for the most recent 10,000 blocks. Mining still uses Zakura <code>getblocktemplate</code> and <code>submitblock</code>. Historic transaction lookups below the retention window are not available on a pruned node.</p>
+        <form id="storage-form" novalidate>
+          <div class="storage-options" role="radiogroup" aria-label="Node storage">
+            <label class="storage-option">
+              <input type="radio" name="storage-mode" value="archive" id="storage-archive">
+              <span class="storage-copy">
+                <strong>Full (archive)</strong>
+                <small>Keeps every historic block. Plan for 300+ GB of free SSD space, plus growth. This is the default.</small>
+              </span>
+            </label>
+            <label class="storage-option">
+              <input type="radio" name="storage-mode" value="pruned" id="storage-pruned">
+              <span class="storage-copy">
+                <strong>Pruned</strong>
+                <small>Drops historic transaction data outside the last 10,000 blocks. Plan for about 12-20 GB. This switch is one-way: a pruned database cannot return to Full without a full resync.</small>
+              </span>
+            </label>
+          </div>
+          <div class="confirm-box" id="storage-confirm" hidden>
+            <p id="storage-confirm-text"></p>
+            <label class="confirm-check">
+              <input type="checkbox" id="storage-confirm-check">
+              <span id="storage-confirm-label">I understand and want to continue.</span>
+            </label>
+          </div>
+          <div class="storage-actions">
+            <button type="submit" class="btn primary" id="storage-save-btn">Save storage</button>
+          </div>
+          <p class="msg" id="storage-msg" role="status"></p>
+        </form>
+        <dl class="kv" id="storage-kv"></dl>
+        <p class="fine" id="storage-note">This release does not download a Zakura snapshot. A pruned node still syncs from genesis, then stays near 12-20 GB. Snapshot bootstrap would trust Zakura's published chain state, and the Zakura 1.11.1 image does not include the zstd tool those archives need.</p>
+      </article>
     </section>
   </main>
 

@@ -4,7 +4,7 @@
 # copy. This hook is in that whitelist and runs before containers start.
 # SCRIPT_APP_REPO_DIR is the store checkout umbreld already updated.
 #
-# data/ is never touched, so the saved payout address and the chain stay.
+# data/ is never touched, so the saved payout address, storage mode, and chain stay.
 set -u
 
 hook_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)

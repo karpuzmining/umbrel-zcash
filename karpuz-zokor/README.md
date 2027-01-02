@@ -11,11 +11,11 @@ Overview of the project, install steps, testing, and license: see the [root READ
 | `docker-compose.yml` | `app_proxy`, dashboard (portal), Zakura, Redis, and s-nomp. Mainnet, solo only. |
 | `exports.sh` | Exports the stratum and peer ports. |
 | `hooks/pre-start` | Copies `portal/` and `scripts/` from the matching or newest store checkout into the app data directory before start, because Umbrel updates do not copy those directories. Leaves `data/` alone. |
-| `portal/server.py` | Dashboard server and status API. The operator enters the payout address here (`POST /api/payout` requires `application/json` and `X-Zokor-Request: 1`). Node status comes from Zakura RPC, and pool/worker stats from Redis. |
+| `portal/server.py` | Dashboard server and status API. The operator enters the payout address here (`POST /api/payout` requires `application/json` and `X-Zokor-Request: 1`) and chooses Full or Pruned storage (`POST /api/storage`, same request checks). Node status comes from Zakura RPC, and pool/worker stats from Redis. |
 | `portal/static/` | Dashboard pages: `index.html`, `app.css`, `app.js`, `mark.svg`, and the bundled Outfit and IBM Plex Mono fonts (SIL OFL 1.1, see `OFL.txt`). |
 | `icon.svg`, `icon.png`, `gallery/` | Store icon (`512x512`) and dashboard screenshots (`1440px` wide, synthetic data only). |
-| `scripts/run-zakura.sh` | Starts Zakura only after a payout address is saved, and restarts it when the address changes. |
-| `scripts/run-s-nomp.sh` | Same for s-nomp. |
+| `scripts/run-zakura.sh` | Starts Zakura only after a payout address is saved, applies the saved storage mode, and restarts the node when the address or storage mode changes. Switching pruned back to archive wipes the chain cache. |
+| `scripts/run-s-nomp.sh` | Same for s-nomp. Restarts the pool when the address or storage mode changes. The pool still waits until the node is synced before it hands out work. |
 | `scripts/s-nomp-entrypoint.sh` | Copy of `local/s-nomp-entrypoint.sh`. `scripts/verify-package.sh` checks that the two match. |
 
 ## Payout address
@@ -26,6 +26,12 @@ No payout address, pool user string, key, or wallet secret is in the package.
 2. The portal checks the base58check checksum and saves the address to `data/payout-address`. Testnet, shielded, and Unified Addresses are rejected.
 3. `run-zakura.sh` and `run-s-nomp.sh` wait for that file. Until it holds a valid address, neither Zakura nor s-nomp runs. Zakura gets the address as `ZAKURA_MINING__MINER_ADDRESS`, and s-nomp as `POOL_ADDRESS`.
 4. Saving a different address restarts both.
+
+## Storage mode
+
+The default is Full (archive). The operator can choose Pruned on the Setup tab. The portal saves `archive` or `pruned` to `data/storage-mode`. `run-zakura.sh` sets `ZAKURA_STATE__STORAGE_MODE` from that file and records the applied mode in `data/storage-applied`.
+
+Pruned mode uses Zakura's default mainnet retention of 10,000 blocks and needs about 12-20 GB instead of 300+ GB. It is one-way. Returning to Full wipes `data/zakura` and resyncs from genesis. Both switches that change an existing chain require confirmation in the dashboard. This package does not download a Zakura snapshot.
 
 The upstream s-nomp entrypoint has fallback pool addresses. They are not used, because `POOL_ADDRESS` is always set from the saved file and `s-nomp-entrypoint.sh` exits if it is empty.
 
